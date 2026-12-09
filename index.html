@@ -22,7 +22,7 @@ main{margin:-48px auto 40px;padding:0 16px}
 .card h2{margin:0 0 14px;font-size:19px}
 button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:#e4edf0;color:var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fd6d1;outline-offset:2px}
-button.pri{background:var(--teal);color:#fff}button.war{background:var(--warn);color:#fff}
+body.visor .ctl{display:none}button:disabled{opacity:.45;cursor:not-allowed}button.pri{background:var(--teal);color:#fff}button.war{background:var(--warn);color:#fff}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 #alert{border-radius:12px;padding:14px 16px;font-weight:700;margin-bottom:14px;background:#e7f6ef;color:var(--ok);border:1px solid #bfe6d4}
 #alert.bad{background:#fde6e8;color:var(--bad);border-color:#f3b4bb}
@@ -55,11 +55,12 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
 
 <main class="wrap">
 <section class="card">
-  <div class="bar">
+  <div class="bar ctl">
     <button class="pri" id="bBle">Conectar por Bluetooth</button>
     <button id="bTg">Probar Telegram</button>
     <button id="bSh">Probar Google Sheets</button>
     <button class="war" id="bReset">Reiniciar Mín/Máx en ESP32</button>
+    <button id="bLink">Copiar enlace de visor</button>
   </div>
   <div id="alert" class="off">Esperando datos…</div>
   <div class="kpis">
@@ -86,7 +87,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
   <div class="sub" id="hmsg"></div>
 </section>
 
-<section class="card">
+<section class="card ctl">
   <details><summary>Estado de la configuración</summary>
     <p class="sub" id="cfgInfo"></p>
   </details>
@@ -117,6 +118,7 @@ const p2=n=>String(n).padStart(2,'0');
 const key=d=>`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}`;
 const keyDate=k=>new Date(+k.slice(0,4),+k.slice(4,6)-1,+k.slice(6,8),+k.slice(8,10)||0,+k.slice(10,12)||0);
 const SH=CFG.SHEETS_URL;
+if(/[?&]visor/.test(location.search))document.body.classList.add('visor');
 $('rg').textContent=`${CFG.MIN.toFixed(1)} °C – ${CFG.MAX.toFixed(1)} °C`;
 let station=false, cur=null, charac=null, lastSave=0, lastTg=0, lastPush=0, lastSeen=0;
 
@@ -146,8 +148,23 @@ function show(a,mn,mx){
 
 /* ---------- Firebase (REST, sin librerías) ---------- */
 const fbPut=(path,obj)=>FB?fetch(`${FB}/${path}.json`,{method:'PUT',body:JSON.stringify(obj)}).catch(console.warn):null;
+function pollSheet(){
+  if(station)return;
+  fetch(`${SH}?p=${key(new Date()).slice(0,8)}`).then(r=>r.json()).then(o=>{
+    const ks=Object.keys(o).sort();
+    if(!ks.length){$('last').textContent='Aún no hay lecturas guardadas hoy.';return;}
+    const L=liveChart.data;
+    L.labels=ks.map(k=>k.slice(8,10)+':'+k.slice(10,12));
+    L.datasets[0].data=ks.map(k=>o[k].a);L.datasets[1].data=ks.map(()=>CFG.MIN);L.datasets[2].data=ks.map(()=>CFG.MAX);
+    liveChart.update();
+    const k=ks[ks.length-1],r=o[k],t=keyDate(k);
+    show(r.a,r.n,r.x);lastSeen=t.getTime();
+    $('last').textContent='Última lectura guardada: '+t.toLocaleString()+' (se actualiza cada 5 min)';
+    if(Date.now()-lastSeen>12*60000){$('alert').className='off';$('alert').textContent='La estación no ha enviado datos en más de 12 minutos. Última lectura: '+fmt(r.a);}
+  }).catch(console.warn);
+}
 function startViewer(){
-  if(!FB)return;
+  if(!FB){if(SH){pollSheet();setInterval(pollSheet,60000);}return;}
   const es=new EventSource(`${FB}/vivo.json`);
   es.addEventListener('put',e=>{
     if(station)return;
@@ -214,6 +231,7 @@ $('bSh').onclick=async()=>{
   try{const r=await fetch(`${SH}?p=PRUEBA`);const j=await r.json();alert('✔ Conexión con Google Sheets correcta. Las lecturas aparecerán en la pestaña "Lecturas" cuando el ESP32 esté conectado por Bluetooth.');}
   catch(e){alert('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
 };
+$('bLink').onclick=()=>{const u=location.origin+location.pathname+'?visor';(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>alert('Enlace de visor copiado:\n'+u)).catch(()=>prompt('Copia este enlace:',u));};
 $('bReset').onclick=async()=>{
   if(!charac)return alert('Conecta primero el ESP32 por Bluetooth.');
   try{await charac.writeValue(new TextEncoder().encode(CFG.RESET_CMD));}catch(e){alert('Error: '+e.message);}
@@ -281,7 +299,7 @@ $('bPng').onclick=()=>{
 
 /* ---------- Inicio ---------- */
 $('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
-if(!('bluetooth' in navigator))$('bBle').disabled=true;
+if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bReset').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
 startViewer();
 $('mode').textContent=FB?'Modo visor (en vivo)':SH?'Modo visor (Google Sheets)':'Modo local (sin nube)';
 </script>
