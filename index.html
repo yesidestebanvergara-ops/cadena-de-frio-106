@@ -3,15 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cadena de Frío BLE - Trazabilidad Diaria</title>
+  <title>Cadena de Frío BLE - Vacunación</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; background: #f1f5f9; color: #0f172a; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; background: #f1f5f9; color: #0f172a; }
     .card { background: #ffffff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); margin-bottom: 16px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     button { padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .btn-primary { background: #0284c7; color: #fff; }
     .btn-warn { background: #f59e0b; color: #111827; }
-    .btn-danger { background: #ef4444; color: #fff; }
     .btn-light { background: #e2e8f0; color: #0f172a; }
     .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
     .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; text-align: center; }
@@ -19,26 +18,22 @@
     .banner-alerta { display: none; background: #fee2e2; border: 2px solid #dc2626; color: #991b1b; padding: 14px; border-radius: 10px; font-weight: 700; margin: 12px 0; }
     .ok { color: #15803d; font-weight: 700; }
     .bad { color: #dc2626; font-weight: 700; }
-    .muted { color: #64748b; font-size: 13px; }
     .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .inputs input, .toolbar-filtro select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
-    .toolbar-filtro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .inputs input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
-    .resumen-dia { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; display: none; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>Cadena de Frío BLE — Vacunación (2.0 °C – 8.0 °C)</h2>
+    <h2>Monitoreo Cadena de Frío BLE (2.0 °C – 8.0 °C)</h2>
     <div class="actions">
       <button id="btnConnect" class="btn-primary">Conectar por Bluetooth</button>
-      <button id="btnSync" class="btn-light">Sincronizar últimos 2 días</button>
-      <button id="btnResetMinMax" class="btn-warn">Reiniciar Mín/Máx</button>
-      <button id="btnClearFlash" class="btn-danger">Borrar memoria ESP32</button>
-      <button id="btnCsv" class="btn-light">Descargar CSV (vista actual)</button>
+      <button id="btnResetMinMax" class="btn-warn">Reiniciar Mín/Máx en ESP32</button>
+      <button id="btnCsv" class="btn-light">Descargar CSV</button>
+      <button id="btnClear" class="btn-light">Limpiar tabla</button>
     </div>
-    <p>Estado: <strong id="status">Desconectado</strong> | Rango seguro: <span class="ok">2.0 °C a 8.0 °C</span> | <span id="syncInfo" class="muted">Cargando trazabilidad local...</span></p>
+    <p>Estado: <strong id="status">Desconectado</strong> | Rango seguro: <span class="ok">2.0 °C a 8.0 °C</span></p>
 
     <div id="alertBanner" class="banner-alerta"></div>
 
@@ -55,19 +50,10 @@
   </div>
 
   <div class="card">
-    <div class="toolbar-filtro">
-      <h3>Trazabilidad diaria (todos los días guardados + 2 días BLE)</h3>
-      <div>
-        <label for="filtroDia" class="muted">Ver día: </label>
-        <select id="filtroDia">
-          <option value="ALL">Todos los días</option>
-        </select>
-      </div>
-    </div>
-    <div id="resumenDia" class="resumen-dia"></div>
+    <h3>Lecturas en vivo</h3>
     <table>
       <thead>
-        <tr><th>Fecha/Hora</th><th>Origen</th><th>Actual (°C)</th><th>Mín (°C)</th><th>Máx (°C)</th><th>Estado</th></tr>
+        <tr><th>Fecha/Hora</th><th>Actual (°C)</th><th>Mín (°C)</th><th>Máx (°C)</th><th>Estado</th></tr>
       </thead>
       <tbody id="tbody"></tbody>
     </table>
@@ -78,138 +64,13 @@
     const CHAR_DATA_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
     const CHAR_CMD_UUID  = "82994b8c-7d1e-4f8d-9b3a-2c4e6f8a1b3d";
 
-    const DB_NAME = "CadenaFrioTrazabilidadDB";
-    const STORE_NAME = "lecturas";
-
     const LIM_MIN = 2.0;
     const LIM_MAX = 8.0;
     const COOLDOWN_MS = 60000;
 
-    let db = null;
     let cmdChar = null;
     let ultimaAlerta = 0;
-    let segSyncRef = null;
-    let msSyncRef = null;
-    let contadorHist = 0;
-    let todosLosRegistros = [];
-    let registrosFiltrados = [];
-
-    function abrirDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const database = e.target.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            const store = database.createObjectStore(STORE_NAME, { keyPath: "id" });
-            store.createIndex("diaKey", "diaKey", { unique: false });
-            store.createIndex("ts", "ts", { unique: false });
-          }
-        };
-        req.onsuccess = (e) => resolve(e.target.result);
-        req.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    function guardarLecturaDB(item) {
-      return new Promise((resolve, reject) => {
-        if (!db) return resolve();
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        const store = tx.objectStore(STORE_NAME);
-        store.put(item);
-        tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    function obtenerTodasLecturasDB() {
-      return new Promise((resolve, reject) => {
-        if (!db) return resolve([]);
-        const tx = db.transaction(STORE_NAME, "readonly");
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.getAll();
-        req.onsuccess = (e) => {
-          const arr = e.target.result || [];
-          arr.sort((a, b) => b.ts - a.ts); // Más recientes primero
-          resolve(arr);
-        };
-        req.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    function obtenerDiaKey(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-      const d = String(dateObj.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    }
-
-    function actualizarSelectorDias() {
-      const select = document.getElementById("filtroDia");
-      const valorActual = select.value;
-      const diasUnicos = [...new Set(todosLosRegistros.map(r => r.diaKey))].sort().reverse();
-
-      select.innerHTML = `<option value="ALL">Todos los días (${todosLosRegistros.length} registros)</option>`;
-      for (const dia of diasUnicos) {
-        const count = todosLosRegistros.filter(r => r.diaKey === dia).length;
-        const opt = document.createElement("option");
-        opt.value = dia;
-        opt.textContent = `${dia} (${count})`;
-        select.appendChild(opt);
-      }
-
-      if ([...select.options].some(o => o.value === valorActual)) {
-        select.value = valorActual;
-      }
-    }
-
-    function renderizarTabla() {
-      const diaSel = document.getElementById("filtroDia").value;
-      registrosFiltrados = diaSel === "ALL"
-        ? todosLosRegistros
-        : todosLosRegistros.filter(r => r.diaKey === diaSel);
-
-      const resumenEl = document.getElementById("resumenDia");
-      if (diaSel !== "ALL" && registrosFiltrados.length > 0) {
-        const minDia = Math.min(...registrosFiltrados.map(r => Number(r.minima)));
-        const maxDia = Math.max(...registrosFiltrados.map(r => Number(r.maxima)));
-        const fueraCount = registrosFiltrados.filter(r => r.fuera).length;
-        resumenEl.style.display = "block";
-        resumenEl.innerHTML = `<strong>Resumen del día ${diaSel}:</strong> Mínima registrada: <strong>${minDia.toFixed(2)} °C</strong> | Máxima registrada: <strong>${maxDia.toFixed(2)} °C</strong> | Fuera de rango: <strong class="${fueraCount ? "bad" : "ok"}">${fueraCount}</strong>`;
-      } else {
-        resumenEl.style.display = "none";
-      }
-
-      const tbody = document.getElementById("tbody");
-      tbody.innerHTML = "";
-
-      for (const r of registrosFiltrados.slice(0, 500)) {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${r.fechaHora}</td><td>${r.origen}</td><td>${r.actual}</td><td>${r.minima}</td><td>${r.maxima}</td><td class="${r.fuera ? "bad" : "ok"}">${r.estado}</td>`;
-        tbody.appendChild(tr);
-      }
-    }
-
-    async function registrarLecturaPersistente(tsMs, origen, actual, minima, maxima, idCustom = null) {
-      const d = new Date(tsMs);
-      const fuera = actual < LIM_MIN || actual > LIM_MAX;
-      const estado = fuera ? "FUERA DE RANGO" : "NORMAL";
-      const item = {
-        id: idCustom || `${tsMs}_${origen}_${actual.toFixed(2)}`,
-        ts: tsMs,
-        diaKey: obtenerDiaKey(d),
-        fechaHora: d.toLocaleString(),
-        origen,
-        actual: actual.toFixed(2),
-        minima: minima.toFixed(2),
-        maxima: maxima.toFixed(2),
-        fuera,
-        estado
-      };
-      await guardarLecturaDB(item);
-      todosLosRegistros = await obtenerTodasLecturasDB();
-      actualizarSelectorDias();
-      renderizarTabla();
-    }
+    const registros = [];
 
     function beepAlerta() {
       try {
@@ -231,19 +92,23 @@
       try { await fetch(url); } catch (_) {}
     }
 
-    function estimarTimestampHist(segArranque) {
-      if (segSyncRef === null || msSyncRef === null) return Date.now();
-      const diffSeg = Math.max(0, segSyncRef - Number(segArranque));
-      return msSyncRef - diffSeg * 1000;
-    }
+    function manejarDato(raw) {
+      const limpio = raw.trim().replace(/^LIVE,/, "");
+      const partes = limpio.split(",");
+      if (partes.length < 3) return;
 
-    function actualizarTarjetasYAlerta(actual, minima, maxima) {
+      const actual = parseFloat(partes[0]);
+      const minima = parseFloat(partes[1]);
+      const maxima = parseFloat(partes[2]);
+      if ([actual, minima, maxima].some(Number.isNaN)) return;
+
       document.getElementById("vActual").textContent = `${actual.toFixed(2)} °C`;
       document.getElementById("vMin").textContent    = `${minima.toFixed(2)} °C`;
       document.getElementById("vMax").textContent    = `${maxima.toFixed(2)} °C`;
 
       const fuera = actual < LIM_MIN || actual > LIM_MAX;
       const banner = document.getElementById("alertBanner");
+      const estado = fuera ? "FUERA DE RANGO" : "NORMAL";
 
       if (fuera) {
         const tipo = actual < LIM_MIN ? "BAJA (< 2.0 °C)" : "ALTA (> 8.0 °C)";
@@ -259,62 +124,19 @@
       } else {
         banner.style.display = "none";
       }
-    }
 
-    async function manejarPaqueteBLE(raw) {
-      const msg = raw.trim();
-      if (msg === "HIST_INICIO") {
-        segSyncRef = Math.floor(performance.now() / 1000);
-        msSyncRef = Date.now();
-        contadorHist = 0;
-        document.getElementById("syncInfo").textContent = "Descargando últimos 2 días desde ESP32...";
-        return;
-      }
+      const stamp = new Date().toLocaleString();
+      registros.unshift({
+        stamp,
+        actual: actual.toFixed(2),
+        minima: minima.toFixed(2),
+        maxima: maxima.toFixed(2),
+        estado
+      });
 
-      if (msg === "HIST_FIN") {
-        document.getElementById("syncInfo").textContent = `2 días sincronizados (${contadorHist} muestras) • Trazabilidad total: ${todosLosRegistros.length}`;
-        return;
-      }
-
-      if (msg === "HIST_BORRADO") {
-        document.getElementById("syncInfo").textContent = "Memoria flash de la ESP32 borrada (trazabilidad web intacta)";
-        return;
-      }
-
-      if (msg.startsWith("H,")) {
-        const p = msg.split(",");
-        if (p.length < 5) return;
-        const actual = parseFloat(p[2]);
-        const minima = parseFloat(p[3]);
-        const maxima = parseFloat(p[4]);
-        if ([actual, minima, maxima].some(Number.isNaN)) return;
-        contadorHist++;
-        const tsHist = estimarTimestampHist(p[1]);
-        // Redondea a bloque de 15 min para no duplicar si sincronizas dos veces sin reinicio
-        const bloque15m = Math.floor(tsHist / (15 * 60 * 1000)) * (15 * 60 * 1000);
-        await registrarLecturaPersistente(tsHist, "Histórico 2d", actual, minima, maxima, `hist2d_${bloque15m}`);
-        return;
-      }
-
-      if (msg.startsWith("LIVE,")) {
-        const p = msg.split(",");
-        if (p.length < 4) return;
-        const actual = parseFloat(p[1]);
-        const minima = parseFloat(p[2]);
-        const maxima = parseFloat(p[3]);
-        if ([actual, minima, maxima].some(Number.isNaN)) return;
-        actualizarTarjetasYAlerta(actual, minima, maxima);
-        await registrarLecturaPersistente(Date.now(), "En vivo", actual, minima, maxima);
-      }
-    }
-
-    async function enviarComandoBLE(textoCmd) {
-      if (!cmdChar) {
-        alert("Primero conecta la ESP32 por Bluetooth.");
-        return false;
-      }
-      await cmdChar.writeValue(new TextEncoder().encode(textoCmd));
-      return true;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${stamp}</td><td>${actual.toFixed(2)}</td><td>${minima.toFixed(2)}</td><td>${maxima.toFixed(2)}</td><td class="${fuera ? "bad" : "ok"}">${estado}</td>`;
+      document.getElementById("tbody").prepend(tr);
     }
 
     document.getElementById("btnConnect").addEventListener("click", async () => {
@@ -340,46 +162,44 @@
         cmdChar       = await service.getCharacteristic(CHAR_CMD_UUID);
 
         await dataCh.startNotifications();
-        dataCh.addEventListener("characteristicvaluechanged", async (ev) => {
-          await manejarPaqueteBLE(new TextDecoder().decode(ev.target.value));
+        dataCh.addEventListener("characteristicvaluechanged", (ev) => {
+          manejarDato(new TextDecoder().decode(ev.target.value));
         });
 
         document.getElementById("status").textContent = `Conectado (${device.name})`;
-        await enviarComandoBLE("SYNC_HIST");
       } catch (e) {
         document.getElementById("status").textContent = "Conexión cancelada o con error";
         console.error(e);
       }
     });
 
-    document.getElementById("btnSync").addEventListener("click", () => enviarComandoBLE("SYNC_HIST"));
-    document.getElementById("btnResetMinMax").addEventListener("click", () => enviarComandoBLE("RESET_MINMAX"));
-    document.getElementById("btnClearFlash").addEventListener("click", () => enviarComandoBLE("CLEAR_HIST"));
-    document.getElementById("filtroDia").addEventListener("change", renderizarTabla);
+    document.getElementById("btnResetMinMax").addEventListener("click", async () => {
+      if (!cmdChar) {
+        alert("Primero conecta la ESP32 por Bluetooth.");
+        return;
+      }
+      await cmdChar.writeValue(new TextEncoder().encode("RESET_MINMAX"));
+    });
 
     document.getElementById("btnCsv").addEventListener("click", () => {
-      if (!registrosFiltrados.length) return;
-      const filas = ["Fecha_Hora,Dia,Origen,Actual_C,Minima_C,Maxima_C,Estado"];
-      for (const r of registrosFiltrados) {
-        filas.push(`"${r.fechaHora}","${r.diaKey}","${r.origen}",${r.actual},${r.minima},${r.maxima},"${r.estado}"`);
+      if (!registros.length) return;
+      const filas = ["Fecha_Hora,Actual_C,Minima_C,Maxima_C,Estado"];
+      for (const r of registros) {
+        filas.push(`"${r.stamp}",${r.actual},${r.minima},${r.maxima},"${r.estado}"`);
       }
       const blob = new Blob([filas.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const diaSel = document.getElementById("filtroDia").value;
-      a.download = `trazabilidad_cadena_frio_${diaSel}.csv`;
+      a.download = "cadena_frio_ble.csv";
       a.click();
       URL.revokeObjectURL(url);
     });
 
-    (async function init() {
-      db = await abrirDB();
-      todosLosRegistros = await obtenerTodasLecturasDB();
-      actualizarSelectorDias();
-      renderizarTabla();
-      document.getElementById("syncInfo").textContent = `Trazabilidad cargada: ${todosLosRegistros.length} registros guardados`;
-    })();
+    document.getElementById("btnClear").addEventListener("click", () => {
+      registros.length = 0;
+      document.getElementById("tbody").innerHTML = "";
+    });
   </script>
 </body>
 </html>
