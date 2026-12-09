@@ -105,6 +105,7 @@ const CFG={
   TG_TOKEN:'9055550709:AAGJYwNTWQiLaZ0nqsciJFmwmO0i-eyvIFI',
   TG_CHAT:'9163177082',
   TG_COOLDOWN_MS:20*60*1000,                   // alerta Telegram cada 20 min mientras siga fuera de rango
+  SHEETS_URL:'https://script.google.com/macros/s/AKfycbyNlzqCgRoIFQ0QDwSZBs4x-0YInaVuVarSEMFCwrWkaP2B7jh2PdMzGAEt0dYXukU/exec',                               // URL de Google Sheets (Apps Script, termina en /exec)
   FIREBASE_URL:''                              // ej: https://tu-proyecto-default-rtdb.firebaseio.com
 };
 /* ==================================================== */
@@ -114,6 +115,7 @@ const out=v=>v<CFG.MIN||v>CFG.MAX;
 const p2=n=>String(n).padStart(2,'0');
 const key=d=>`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}`;
 const keyDate=k=>new Date(+k.slice(0,4),+k.slice(4,6)-1,+k.slice(6,8),+k.slice(8,10)||0,+k.slice(10,12)||0);
+const SH=CFG.SHEETS_URL;
 $('rg').textContent=`${CFG.MIN.toFixed(1)} °C – ${CFG.MAX.toFixed(1)} °C`;
 let station=false, cur=null, charac=null, lastSave=0, lastTg=0, lastPush=0, lastSeen=0;
 
@@ -163,6 +165,7 @@ function saveRecord(){
   const ks=Object.keys(all).sort();while(ks.length>9000)delete all[ks.shift()];
   try{localStorage.setItem('cendiatra',JSON.stringify(all))}catch(e){}
   fbPut('lecturas/'+k,rec);lastSave=Date.now();
+  if(SH)fetch(SH,{method:'POST',mode:'no-cors',body:new URLSearchParams({k,a:rec.a,n:rec.n,x:rec.x,e:rec.e})}).catch(console.warn);
 }
 
 /* ---------- Telegram ---------- */
@@ -226,6 +229,7 @@ async function fetchRange(p){
     const u=`${FB}/lecturas.json?orderBy=%22%24key%22&startAt=%22${p}%22&endAt=%22${p}%EF%A3%BF%22`;
     const r=await fetch(u);if(!r.ok)throw new Error('Firebase respondió '+r.status);return await r.json()||{};
   }
+  if(SH){const r=await fetch(`${SH}?p=${p}`);if(!r.ok)throw new Error('Google Sheets respondió '+r.status);return await r.json();}
   const all=localAll(),o={};Object.keys(all).filter(k=>k.startsWith(p)).forEach(k=>o[k]=all[k]);return o;
 }
 $('bLoad').onclick=async()=>{
@@ -239,7 +243,7 @@ $('bLoad').onclick=async()=>{
       rows=Object.keys(g).sort().map(dk=>{const L=g[dk],as=L.map(r=>r.a),t=keyDate(dk);
         return{lbl:t.toLocaleDateString(),short:mode==='month'?p2(t.getDate()):p2(t.getDate())+'/'+p2(t.getMonth()+1),a:as.reduce((s,v)=>s+v,0)/as.length,n:Math.min(...as),x:Math.max(...as),e:L.filter(r=>r.e).length,c:L.length};});
     }
-    draw();$('hmsg').textContent=rows.length?`${rec.length} registros cargados${FB?' desde la nube':' (solo este navegador; configura Firebase para historial compartido)'}.`:'No hay datos para ese periodo.';
+    draw();$('hmsg').textContent=rows.length?`${rec.length} registros cargados${FB||SH?' desde la nube':' (solo este navegador; configura Google Sheets o Firebase para verlo en otros dispositivos)'}.`:'No hay datos para ese periodo.';
   }catch(e){$('hmsg').textContent='Error: '+e.message;}
 };
 function draw(){
@@ -270,10 +274,10 @@ $('bPng').onclick=()=>{
 };
 
 /* ---------- Inicio ---------- */
-$('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
+$('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
 if(!('bluetooth' in navigator))$('bBle').disabled=true;
 startViewer();
-if(!FB)$('mode').textContent='Modo local (sin nube)';else $('mode').textContent='Modo visor (en vivo)';
+$('mode').textContent=FB?'Modo visor (en vivo)':SH?'Modo visor (Google Sheets)':'Modo local (sin nube)';
 </script>
 </body>
 </html>
