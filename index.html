@@ -104,7 +104,7 @@ const CFG={
   SAVE_MS:5*60*1000,                           // guardar cada 5 minutos
   TG_TOKEN:'9055550709:AAGJYwNTWQiLaZ0nqsciJFmwmO0i-eyvIFI',
   TG_CHAT:'9163177082',
-  TG_COOLDOWN_MS:15*60*1000,                   // alerta Telegram máx. cada 15 min
+  TG_COOLDOWN_MS:20*60*1000,                   // alerta Telegram cada 20 min mientras siga fuera de rango
   FIREBASE_URL:''                              // ej: https://tu-proyecto-default-rtdb.firebaseio.com
 };
 /* ==================================================== */
@@ -166,9 +166,13 @@ function saveRecord(){
 }
 
 /* ---------- Telegram ---------- */
+function tgSend(txt){
+  const body=new URLSearchParams({chat_id:CFG.TG_CHAT,text:txt});
+  return fetch(`https://api.telegram.org/bot${CFG.TG_TOKEN}/sendMessage`,{method:'POST',mode:'no-cors',body});
+}
 function telegram(txt){
   if(!CFG.TG_TOKEN||CFG.TG_TOKEN.startsWith('PEGA'))return;
-  fetch(`https://api.telegram.org/bot${CFG.TG_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:CFG.TG_CHAT,text:txt})}).catch(console.warn);
+  tgSend(txt).catch(console.warn);
 }
 
 /* ---------- Bluetooth ---------- */
@@ -199,7 +203,7 @@ $('bBle').onclick=async()=>{
   }catch(e){alert('No se pudo conectar: '+e.message+'\n(Usa Chrome/Edge y la página con https.)');}
 };
 $('bTg').onclick=async()=>{
-  try{const r=await fetch(`https://api.telegram.org/bot${CFG.TG_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:CFG.TG_CHAT,text:'✅ CENDIATRA: prueba de alerta Telegram'})});const j=await r.json();alert(j.ok?'Mensaje enviado. Revisa Telegram.':'Telegram respondió: '+j.description);}catch(e){alert('Error: '+e.message);}
+  try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
 };
 $('bReset').onclick=async()=>{
   if(!charac)return alert('Conecta primero el ESP32 por Bluetooth.');
