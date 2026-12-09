@@ -58,6 +58,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
   <div class="bar">
     <button class="pri" id="bBle">Conectar por Bluetooth</button>
     <button id="bTg">Probar Telegram</button>
+    <button id="bSh">Probar Google Sheets</button>
     <button class="war" id="bReset">Reiniciar Mín/Máx en ESP32</button>
   </div>
   <div id="alert" class="off">Esperando datos…</div>
@@ -207,6 +208,11 @@ $('bBle').onclick=async()=>{
 };
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
+};
+$('bSh').onclick=async()=>{
+  if(!SH)return alert('Falta pegar SHEETS_URL en la configuración.');
+  try{const r=await fetch(`${SH}?p=PRUEBA`);const j=await r.json();alert('✔ Conexión con Google Sheets correcta. Las lecturas aparecerán en la pestaña "Lecturas" cuando el ESP32 esté conectado por Bluetooth.');}
+  catch(e){alert('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
 };
 $('bReset').onclick=async()=>{
   if(!charac)return alert('Conecta primero el ESP32 por Bluetooth.');
