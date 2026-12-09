@@ -92,6 +92,7 @@
       try { await fetch(url); } catch (_) {}
     }
 
+    // Recibe "actual,min,max" (opcionalmente con prefijo "LIVE,")
     function manejarDato(raw) {
       const limpio = raw.trim().replace(/^LIVE,/, "");
       const partes = limpio.split(",");
@@ -141,13 +142,14 @@
 
     document.getElementById("btnConnect").addEventListener("click", async () => {
       if (!navigator.bluetooth) {
-        alert("Usa Google Chrome o Microsoft Edge para Web Bluetooth.");
+        alert("Usa Google Chrome o Microsoft Edge (con HTTPS o localhost) para Web Bluetooth.");
         return;
       }
       try {
         document.getElementById("status").textContent = "Buscando CadenaFrio-ESP32...";
+        // Se filtra por servicio (siempre va en el anuncio) y también por nombre
         const device = await navigator.bluetooth.requestDevice({
-          filters: [{ name: "CadenaFrio-ESP32" }],
+          filters: [{ services: [SERVICE_UUID] }, { name: "CadenaFrio-ESP32" }],
           optionalServices: [SERVICE_UUID]
         });
 
@@ -178,7 +180,12 @@
         alert("Primero conecta la ESP32 por Bluetooth.");
         return;
       }
-      await cmdChar.writeValue(new TextEncoder().encode("RESET_MINMAX"));
+      try {
+        await cmdChar.writeValue(new TextEncoder().encode("RESET_MINMAX"));
+      } catch (e) {
+        console.error(e);
+        alert("No se pudo enviar el comando.");
+      }
     });
 
     document.getElementById("btnCsv").addEventListener("click", () => {
