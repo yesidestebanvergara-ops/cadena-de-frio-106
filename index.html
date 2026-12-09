@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cadena de Frío BLE - Vacunación</title>
+  <title>Cadena de Frío BLE - Trazabilidad</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; background: #f1f5f9; color: #0f172a; }
     .card { background: #ffffff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); margin-bottom: 16px; }
@@ -31,7 +31,7 @@
       <button id="btnConnect" class="btn-primary">Conectar por Bluetooth</button>
       <button id="btnResetMinMax" class="btn-warn">Reiniciar Mín/Máx en ESP32</button>
       <button id="btnCsv" class="btn-light">Descargar CSV</button>
-      <button id="btnClear" class="btn-light">Limpiar tabla</button>
+      <button id="btnClear" class="btn-light">Limpiar trazabilidad</button>
     </div>
     <p>Estado: <strong id="status">Desconectado</strong> | Rango seguro: <span class="ok">2.0 °C a 8.0 °C</span></p>
 
@@ -50,7 +50,7 @@
   </div>
 
   <div class="card">
-    <h3>Lecturas en vivo</h3>
+    <h3>Trazabilidad</h3>
     <table>
       <thead>
         <tr><th>Fecha/Hora</th><th>Actual (°C)</th><th>Mín (°C)</th><th>Máx (°C)</th><th>Estado</th></tr>
@@ -191,7 +191,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "cadena_frio_ble.csv";
+      a.download = "trazabilidad_cadena_frio_ble.csv";
       a.click();
       URL.revokeObjectURL(url);
     });
