@@ -91,6 +91,8 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
 <section class="card ctl">
   <details><summary>Estado de la configuración</summary>
     <p class="sub" id="cfgInfo"></p>
+    <p class="sub">Si al conectar la lista sale vacía, prueba este botón: muestra todos los dispositivos Bluetooth cercanos y así puedes ver si el ESP32 aparece (con otro nombre) o no aparece.</p>
+    <button id="bBleAll">Ver todos los dispositivos Bluetooth</button>
   </details>
 </section>
 </main>
@@ -268,14 +270,22 @@ async function reconnectLoop(){
   }
   reconnecting=false;
 }
-$('bBle').onclick=async()=>{
+async function bleStart(all){
   try{
-    bleDev=await navigator.bluetooth.requestDevice({filters:[{name:CFG.DEVICE_NAME}],optionalServices:[CFG.SERVICE_UUID]});
+    // Normal: busca por nombre O por servicio. "Ver todos": lista cualquier dispositivo Bluetooth cercano (para diagnóstico).
+    const opt=all?{acceptAllDevices:true,optionalServices:[CFG.SERVICE_UUID]}
+                 :{filters:[{name:CFG.DEVICE_NAME},{services:[CFG.SERVICE_UUID]}],optionalServices:[CFG.SERVICE_UUID]};
+    bleDev=await navigator.bluetooth.requestDevice(opt);
     bleDev.addEventListener('gattserverdisconnected',bleLost);
     await bleConnect(bleDev);lastSave=0;
     telegram('✅ CENDIATRA: estación conectada por Bluetooth al ESP32.');
-  }catch(e){alert('No se pudo conectar: '+e.message+'\n(Usa Chrome/Edge en computador o Android, con la página en https. Cierra otras pestañas o apps que estén conectadas al ESP32.)');}
-};
+  }catch(e){
+    if(e.name==='NotFoundError')alert('No se eligió ningún dispositivo.\n\nSi la lista salió vacía, el navegador no está viendo el ESP32:\n• Confirma que el ESP32 tiene el código nuevo de Bluetooth y está encendido (Monitor Serie: "Bluetooth listo").\n• Cierra otras pestañas, celulares o apps conectadas al ESP32 y reinícialo (botón EN).\n• Prueba con "Ver todos los dispositivos" en "Estado de la configuración" (abajo).');
+    else alert('No se pudo conectar: '+e.message+'\n(Usa Chrome/Edge en computador o Android, con la página en https. Cierra otras pestañas o apps que estén conectadas al ESP32.)');
+  }
+}
+$('bBle').onclick=()=>bleStart(false);
+$('bBleAll').onclick=()=>bleStart(true);
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
 };
@@ -362,7 +372,7 @@ $('bPng').onclick=()=>{
 
 /* ---------- Inicio ---------- */
 $('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Ajuste de calibración: <b>${CFG.OFFSET>=0?'+':''}${CFG.OFFSET} °C</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
-if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
+if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bBleAll').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
 startViewer();
 $('mode').textContent=FB?'Modo visor (en vivo)':SH?'Visor · datos en vivo':'Modo local (sin nube)';
 </script>
