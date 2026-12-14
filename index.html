@@ -345,12 +345,20 @@ $('bSpike').onclick=()=>{
   $('bSpike').textContent=alta?'Normalizar temperatura':'Probar alerta (Temp. alta)';
 };
 
+/* ---------- Alerta de desconexión de energía EcoFlow ---------- */
+function alertaEcoflow(){
+  const hora=new Date().toLocaleString('es-CO',{dateStyle:'short',timeStyle:'medium'});
+  return tgSend(`🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA ECOFLOW\nHora: ${hora}`).then(()=>hora);
+}
+
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
 };
 $('bSh').onclick=async()=>{
+  let h='';
+  try{h=await alertaEcoflow();}catch(e){alert('No se pudo enviar la alerta a Telegram: '+e.message);}
   if(!SH)return alert('Falta pegar SHEETS_URL en la configuración.');
-  try{const r=await fetch(`${SH}?p=PRUEBA`);const j=await r.json();alert('✔ Conexión con Google Sheets correcta. Las lecturas aparecerán en la pestaña "Lecturas" cuando el ESP32 esté conectado por Bluetooth.');}
+  try{const r=await fetch(`${SH}?p=PRUEBA`);const j=await r.json();alert((h?'Alerta enviada a Telegram a las '+h+'.\n\n':'')+'✔ Conexión con Google Sheets correcta. Las lecturas aparecerán en la pestaña "Lecturas" cuando el ESP32 esté conectado por Bluetooth.');}
   catch(e){alert('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
 };
 $('bLink').onclick=()=>{const u=location.origin+location.pathname+'?visor';(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>alert('Enlace de visor copiado:\n'+u)).catch(()=>prompt('Copia este enlace:',u));};
