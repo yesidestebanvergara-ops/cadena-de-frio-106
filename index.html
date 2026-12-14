@@ -91,8 +91,6 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
 <section class="card ctl">
   <details><summary>Estado de la configuración</summary>
     <p class="sub" id="cfgInfo"></p>
-    <p class="sub">Si al conectar la lista sale vacía, prueba este botón: muestra todos los dispositivos Bluetooth cercanos y así puedes ver si el ESP32 aparece (con otro nombre) o no aparece.</p>
-    <button id="bBleAll">Ver todos los dispositivos Bluetooth</button>
   </details>
 </section>
 </main>
@@ -246,14 +244,23 @@ function onData(ev){
     telegram(`✅ CENDIATRA: la temperatura VOLVIÓ al rango seguro (${a.toFixed(2)} °C). Estuvo fuera ~${Math.max(1,Math.round((now-badSince)/60000))} min.`);
   }
 }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let bleLock=Promise.resolve(),everConnected=false;
+const withLock=fn=>{const p=bleLock.then(fn,fn);bleLock=p.catch(()=>{});return p;};   // una sola conexión a la vez
 async function bleConnect(dev){
-  const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(CFG.SERVICE_UUID);
-  charac=await svc.getCharacteristic(CFG.CHAR_UUID);
-  await charac.startNotifications();charac.addEventListener('characteristicvaluechanged',onData);
-  try{onData({target:{value:await charac.readValue()}})}catch(e){}
-  station=true;$('dot').classList.add('on');$('mode').textContent='Estación Bluetooth conectada · '+dev.name;
+  try{
+    if(dev.gatt.connected){dev.gatt.disconnect();await sleep(1500);}   // limpia conexión a medias
+    const srv=await dev.gatt.connect();
+    await sleep(600);                                                   // Windows necesita tiempo para descubrir servicios
+    const svc=await srv.getPrimaryService(CFG.SERVICE_UUID);
+    charac=await svc.getCharacteristic(CFG.CHAR_UUID);
+    await charac.startNotifications();charac.addEventListener('characteristicvaluechanged',onData);
+    try{onData({target:{value:await charac.readValue()}})}catch(e){}
+    station=true;everConnected=true;$('dot').classList.add('on');$('mode').textContent='Estación Bluetooth conectada · '+dev.name;
+  }catch(e){charac=null;try{dev.gatt.disconnect();}catch(_){}throw e;}
 }
 function bleLost(){
+  if(!everConnected||reconnecting)return;                 // ignora eventos de intentos fallidos
   station=false;charac=null;$('dot').classList.remove('on');$('mode').textContent='Bluetooth desconectado · reconectando…';
   $('alert').className='off';$('alert').textContent='Se perdió la conexión Bluetooth con el ESP32. Reconectando automáticamente…';
   if(!bleDownSince){bleDownSince=Date.now();telegram('⚠️ CENDIATRA: se perdió la conexión Bluetooth con el ESP32. La página intenta reconectar sola.');}
@@ -261,31 +268,29 @@ function bleLost(){
 }
 async function reconnectLoop(){
   if(reconnecting||!bleDev)return;reconnecting=true;
+  let tries=0;
+  await sleep(2000);                                       // deja que el ESP32 vuelva a anunciarse
   while(!station){
     try{
-      await bleConnect(bleDev);
+      await withLock(()=>bleConnect(bleDev));
       const mins=Math.max(1,Math.round((Date.now()-bleDownSince)/60000));bleDownSince=0;
       telegram(`✅ CENDIATRA: Bluetooth RECONECTADO con el ESP32 tras ~${mins} min.`);
-    }catch(e){await new Promise(r=>setTimeout(r,5000));}
+    }catch(e){
+      tries++;
+      $('alert').textContent=`Reconectando Bluetooth… intento ${tries} (${e.message}). Si pasa de 5 intentos: reinicia el ESP32 (botón EN) y pulsa «Conectar por Bluetooth».`;
+      await sleep(Math.min(5000+tries*2000,20000));        // espera creciente entre intentos
+    }
   }
   reconnecting=false;
 }
-async function bleStart(all){
+$('bBle').onclick=async()=>{
   try{
-    // Normal: busca por nombre O por servicio. "Ver todos": lista cualquier dispositivo Bluetooth cercano (para diagnóstico).
-    const opt=all?{acceptAllDevices:true,optionalServices:[CFG.SERVICE_UUID]}
-                 :{filters:[{name:CFG.DEVICE_NAME},{services:[CFG.SERVICE_UUID]}],optionalServices:[CFG.SERVICE_UUID]};
-    bleDev=await navigator.bluetooth.requestDevice(opt);
+    bleDev=await navigator.bluetooth.requestDevice({filters:[{name:CFG.DEVICE_NAME}],optionalServices:[CFG.SERVICE_UUID]});
     bleDev.addEventListener('gattserverdisconnected',bleLost);
-    await bleConnect(bleDev);lastSave=0;
+    await withLock(()=>bleConnect(bleDev));lastSave=0;
     telegram('✅ CENDIATRA: estación conectada por Bluetooth al ESP32.');
-  }catch(e){
-    if(e.name==='NotFoundError')alert('No se eligió ningún dispositivo.\n\nSi la lista salió vacía, el navegador no está viendo el ESP32:\n• Confirma que el ESP32 tiene el código nuevo de Bluetooth y está encendido (Monitor Serie: "Bluetooth listo").\n• Cierra otras pestañas, celulares o apps conectadas al ESP32 y reinícialo (botón EN).\n• Prueba con "Ver todos los dispositivos" en "Estado de la configuración" (abajo).');
-    else alert('No se pudo conectar: '+e.message+'\n(Usa Chrome/Edge en computador o Android, con la página en https. Cierra otras pestañas o apps que estén conectadas al ESP32.)');
-  }
-}
-$('bBle').onclick=()=>bleStart(false);
-$('bBleAll').onclick=()=>bleStart(true);
+  }catch(e){alert('No se pudo conectar: '+e.message+'\n\n1) Reinicia el ESP32 (botón EN).\n2) En Windows: Configuración > Bluetooth > quita "CadenaFrio-ESP32" si aparece.\n3) Recarga la página (Ctrl+F5) y vuelve a intentar.\n(Usa Chrome/Edge con la página en https. Cierra otras pestañas o apps conectadas al ESP32.)');}
+};
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
 };
@@ -372,7 +377,7 @@ $('bPng').onclick=()=>{
 
 /* ---------- Inicio ---------- */
 $('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Ajuste de calibración: <b>${CFG.OFFSET>=0?'+':''}${CFG.OFFSET} °C</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
-if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bBleAll').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
+if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
 startViewer();
 $('mode').textContent=FB?'Modo visor (en vivo)':SH?'Visor · datos en vivo':'Modo local (sin nube)';
 </script>
