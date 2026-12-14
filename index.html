@@ -56,7 +56,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
 <main class="wrap">
 <section class="card">
   <div class="bar ctl">
-    <button class="pri" id="bBle" hidden>Conectar por Bluetooth</button>
+    <button class="pri" id="bBle">Conectar por Bluetooth</button>
     <button id="bTg">Probar Telegram</button>
     <button id="bSh">Probar Google Sheets</button>
     <button class="war" id="bReset">Reiniciar Mín/Máx en ESP32</button>
@@ -94,7 +94,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
   </details>
 </section>
 </main>
-<footer>© Cendiatra · Monitoreo de cadena de frío · v4 en vivo</footer>
+<footer>© Cendiatra · Monitoreo de cadena de frío · v5 Bluetooth</footer>
 
 <script>
 /* ====== CONFIGURACIÓN (edita solo esta parte) ====== */
@@ -169,6 +169,7 @@ function pollSheet(){
 }
 let lastLiveTs=0,liveShown=false;
 function pollLive(){
+  if(station)return;
   fetch(`${SH}?live=1`).then(r=>r.json()).then(d=>{
     if(!d||d.a==null){if(!liveShown)$('last').textContent='Sin lectura en vivo todavía: revisa que el ESP32 esté encendido y que el Apps Script tenga la última versión.';return;}
     liveShown=true;show(d.a,d.n,d.x);
@@ -220,24 +221,60 @@ function parse(dv){
   if(dv.byteLength>=12)return [dv.getFloat32(0,true),dv.getFloat32(4,true),dv.getFloat32(8,true)];
   return null;
 }
+let wasBad=false,badSince=0,lastLiveSend=0,lastDay=null,bleDev=null,reconnecting=false,bleDownSince=0;
+const writeCmd=txt=>charac?charac.writeValue(new TextEncoder().encode(txt)):Promise.reject(new Error('sin conexión'));
 function onData(ev){
   const r=parse(ev.target.value);if(!r)return;
   const [a,mn,mx]=r.map(v=>v+CFG.OFFSET);show(a,mn,mx);pushLive(a);
-  const now=Date.now();
+  const now=Date.now(),bad=out(a);
+  const day=new Date().toDateString();                       // reinicio diario de mín/máx
+  if(lastDay&&day!==lastDay)writeCmd(CFG.RESET_CMD).catch(()=>{});
+  lastDay=day;
   if(now-lastPush>3000){lastPush=now;fbPut('vivo',{a,n:mn,x:mx,ts:now});}
-  if(now-lastSave>=CFG.SAVE_MS)saveRecord();
-  if(out(a)&&now-lastTg>CFG.TG_COOLDOWN_MS){lastTg=now;telegram(`🚨 CENDIATRA – Cadena de frío FUERA DE RANGO\nActual: ${a.toFixed(2)} °C | Mín: ${mn.toFixed(2)} °C | Máx: ${mx.toFixed(2)} °C\nRango seguro: ${CFG.MIN}–${CFG.MAX} °C\n${new Date().toLocaleString()}`);}
+  if(SH&&now-lastLiveSend>=15000){                           // en vivo para otros dispositivos (Google Sheets)
+    lastLiveSend=now;
+    fetch(`${SH}?w=1&a=${a}&n=${mn}&x=${mx}&e=${bad?1:0}`).then(r=>r.json()).then(j=>{if(j&&j.reset)writeCmd(CFG.RESET_CMD).catch(()=>{});}).catch(()=>{});
+  }
+  if(now-lastSave>=CFG.SAVE_MS)saveRecord();                 // registro cada 5 min
+  if(bad){
+    if(!wasBad){wasBad=true;badSince=now;}
+    if(now-lastTg>CFG.TG_COOLDOWN_MS){lastTg=now;telegram(`🚨 CENDIATRA – Cadena de frío FUERA DE RANGO\nActual: ${a.toFixed(2)} °C | Mín: ${mn.toFixed(2)} °C | Máx: ${mx.toFixed(2)} °C\nRango seguro: ${CFG.MIN}–${CFG.MAX} °C\n${new Date().toLocaleString()}`);}
+  }else if(wasBad){
+    wasBad=false;lastTg=0;
+    telegram(`✅ CENDIATRA: la temperatura VOLVIÓ al rango seguro (${a.toFixed(2)} °C). Estuvo fuera ~${Math.max(1,Math.round((now-badSince)/60000))} min.`);
+  }
+}
+async function bleConnect(dev){
+  const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(CFG.SERVICE_UUID);
+  charac=await svc.getCharacteristic(CFG.CHAR_UUID);
+  await charac.startNotifications();charac.addEventListener('characteristicvaluechanged',onData);
+  try{onData({target:{value:await charac.readValue()}})}catch(e){}
+  station=true;$('dot').classList.add('on');$('mode').textContent='Estación Bluetooth conectada · '+dev.name;
+}
+function bleLost(){
+  station=false;charac=null;$('dot').classList.remove('on');$('mode').textContent='Bluetooth desconectado · reconectando…';
+  $('alert').className='off';$('alert').textContent='Se perdió la conexión Bluetooth con el ESP32. Reconectando automáticamente…';
+  if(!bleDownSince){bleDownSince=Date.now();telegram('⚠️ CENDIATRA: se perdió la conexión Bluetooth con el ESP32. La página intenta reconectar sola.');}
+  reconnectLoop();
+}
+async function reconnectLoop(){
+  if(reconnecting||!bleDev)return;reconnecting=true;
+  while(!station){
+    try{
+      await bleConnect(bleDev);
+      const mins=Math.max(1,Math.round((Date.now()-bleDownSince)/60000));bleDownSince=0;
+      telegram(`✅ CENDIATRA: Bluetooth RECONECTADO con el ESP32 tras ~${mins} min.`);
+    }catch(e){await new Promise(r=>setTimeout(r,5000));}
+  }
+  reconnecting=false;
 }
 $('bBle').onclick=async()=>{
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{name:CFG.DEVICE_NAME}],optionalServices:[CFG.SERVICE_UUID]});
-    dev.addEventListener('gattserverdisconnected',()=>{station=false;$('dot').classList.remove('on');$('mode').textContent='Estación desconectada';});
-    const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(CFG.SERVICE_UUID);
-    charac=await svc.getCharacteristic(CFG.CHAR_UUID);
-    await charac.startNotifications();charac.addEventListener('characteristicvaluechanged',onData);
-    try{onData({target:{value:await charac.readValue()}})}catch(e){}
-    station=true;lastSave=0;$('dot').classList.add('on');$('mode').textContent='Estación conectada · '+dev.name;
-  }catch(e){alert('No se pudo conectar: '+e.message+'\n(Usa Chrome/Edge y la página con https.)');}
+    bleDev=await navigator.bluetooth.requestDevice({filters:[{name:CFG.DEVICE_NAME}],optionalServices:[CFG.SERVICE_UUID]});
+    bleDev.addEventListener('gattserverdisconnected',bleLost);
+    await bleConnect(bleDev);lastSave=0;
+    telegram('✅ CENDIATRA: estación conectada por Bluetooth al ESP32.');
+  }catch(e){alert('No se pudo conectar: '+e.message+'\n(Usa Chrome/Edge en computador o Android, con la página en https. Cierra otras pestañas o apps que estén conectadas al ESP32.)');}
 };
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
@@ -256,9 +293,10 @@ $('bOpen').onclick=async()=>{
   else alert('No se pudo obtener el enlace de la hoja. Implementa la nueva versión del Apps Script o pega el enlace en SHEET_LINK.');
 };
 $('bReset').onclick=async()=>{
-  if(!SH)return alert('Falta SHEETS_URL en la configuración.');
   if(!confirm('¿Reiniciar la mínima y la máxima del ESP32?'))return;
-  try{await fetch(`${SH}?cmd=reset`);alert('Orden enviada. El ESP32 la aplica en menos de 15 segundos.');}
+  if(charac){try{await writeCmd(CFG.RESET_CMD);alert('Mín/Máx reiniciados en el ESP32.');}catch(e){alert('Error: '+e.message);}return;}
+  if(!SH)return alert('Conecta primero el ESP32 por Bluetooth.');
+  try{await fetch(`${SH}?cmd=reset`);alert('Orden enviada. Se aplica en cuanto la estación reciba la orden (menos de 15 segundos).');}
   catch(e){alert('No se pudo enviar la orden: '+e.message);}
 };
 
@@ -324,9 +362,9 @@ $('bPng').onclick=()=>{
 
 /* ---------- Inicio ---------- */
 $('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Ajuste de calibración: <b>${CFG.OFFSET>=0?'+':''}${CFG.OFFSET} °C</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
-if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bReset').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
+if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
 startViewer();
-$('mode').textContent=FB?'Modo visor (en vivo)':SH?'ESP32 por Wi-Fi · en vivo':'Modo local (sin nube)';
+$('mode').textContent=FB?'Modo visor (en vivo)':SH?'Visor · datos en vivo':'Modo local (sin nube)';
 </script>
 </body>
 </html>
