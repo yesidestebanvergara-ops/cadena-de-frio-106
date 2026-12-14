@@ -103,6 +103,7 @@ const CFG={
   CHAR_UUID:'beb5483e-36e1-4688-b7f5-ea07361b26a8',
   RESET_CMD:'RESET',                           // igual que en el .ino
   MIN:2, MAX:8,
+  OFFSET:0,                                    // déjalo en 0: el ajuste ahora se hace en el ESP32 (TEMP_OFFSET)
   SAVE_MS:5*60*1000,                           // guardar cada 5 minutos
   TG_TOKEN:'9055550709:AAGJYwNTWQiLaZ0nqsciJFmwmO0i-eyvIFI',
   TG_CHAT:'9163177082',
@@ -118,7 +119,7 @@ const p2=n=>String(n).padStart(2,'0');
 const key=d=>`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}`;
 const keyDate=k=>new Date(+k.slice(0,4),+k.slice(4,6)-1,+k.slice(6,8),+k.slice(8,10)||0,+k.slice(10,12)||0);
 const SH=CFG.SHEETS_URL;
-if(/[?&]visor/.test(location.search))document.body.classList.add('visor');
+if(!/[?&]admin/.test(location.search))document.body.classList.add('visor');  // por defecto solo datos; ?admin muestra los controles
 $('rg').textContent=`${CFG.MIN.toFixed(1)} °C – ${CFG.MAX.toFixed(1)} °C`;
 let station=false, cur=null, charac=null, lastSave=0, lastTg=0, lastPush=0, lastSeen=0;
 
@@ -206,7 +207,7 @@ function parse(dv){
 }
 function onData(ev){
   const r=parse(ev.target.value);if(!r)return;
-  const [a,mn,mx]=r;show(a,mn,mx);pushLive(a);
+  const [a,mn,mx]=r.map(v=>v+CFG.OFFSET);show(a,mn,mx);pushLive(a);
   const now=Date.now();
   if(now-lastPush>3000){lastPush=now;fbPut('vivo',{a,n:mn,x:mx,ts:now});}
   if(now-lastSave>=CFG.SAVE_MS)saveRecord();
@@ -298,7 +299,7 @@ $('bPng').onclick=()=>{
 };
 
 /* ---------- Inicio ---------- */
-$('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
+$('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Ajuste de calibración: <b>${CFG.OFFSET>=0?'+':''}${CFG.OFFSET} °C</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
 if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bReset').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
 startViewer();
 $('mode').textContent=FB?'Modo visor (en vivo)':SH?'Modo visor (Google Sheets)':'Modo local (sin nube)';
