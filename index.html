@@ -94,7 +94,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
   </details>
 </section>
 </main>
-<footer>© Cendiatra · Monitoreo de cadena de frío</footer>
+<footer>© Cendiatra · Monitoreo de cadena de frío · v4 en vivo</footer>
 
 <script>
 /* ====== CONFIGURACIÓN (edita solo esta parte) ====== */
@@ -110,7 +110,7 @@ const CFG={
   TG_CHAT:'9163177082',
   TG_COOLDOWN_MS:20*60*1000,                   // alerta Telegram cada 20 min mientras siga fuera de rango
   SHEET_LINK:'',                               // (opcional) enlace de tu hoja de Google, para el botón "Abrir hoja"
-  SHEETS_URL:'https://script.google.com/macros/s/AKfycbwI1Lpp0tAhE1Qhmrgvn_gTXnT9n8ej3b0CLtN82cJKv38I6J_mo5X9kxl9esY-mVPr/exec',                               // URL de Google Sheets (Apps Script, termina en /exec)
+  SHEETS_URL:'https://script.google.com/macros/s/AKfycby-pkcRmUPQnJolGjEF9idIQXa9PQcpvhI1GEbG9dbUlosLZir8g6LafanzjoXzAJFP/exec',                               // URL de Google Sheets (Apps Script, termina en /exec)
   FIREBASE_URL:''                              // ej: https://tu-proyecto-default-rtdb.firebaseio.com
 };
 /* ==================================================== */
@@ -161,16 +161,17 @@ function pollSheet(){
     L.datasets[0].data=ks.map(k=>o[k].a);L.datasets[1].data=ks.map(()=>CFG.MIN);L.datasets[2].data=ks.map(()=>CFG.MAX);
     liveChart.update();
     const k=ks[ks.length-1],r=o[k],t=keyDate(k);
+    if(liveShown)return;
     show(r.a,r.n,r.x);lastSeen=t.getTime();
     $('last').textContent='Última lectura guardada: '+t.toLocaleString()+' (se actualiza cada 5 min)';
     if(Date.now()-lastSeen>12*60000){$('alert').className='off';$('alert').textContent='La estación no ha enviado datos en más de 12 minutos. Última lectura: '+fmt(r.a);}
   }).catch(console.warn);
 }
-let lastLiveTs=0;
+let lastLiveTs=0,liveShown=false;
 function pollLive(){
   fetch(`${SH}?live=1`).then(r=>r.json()).then(d=>{
-    if(!d||d.a==null)return;
-    show(d.a,d.n,d.x);
+    if(!d||d.a==null){if(!liveShown)$('last').textContent='Sin lectura en vivo todavía: revisa que el ESP32 esté encendido y que el Apps Script tenga la última versión.';return;}
+    liveShown=true;show(d.a,d.n,d.x);
     const age=Date.now()-d.ts;lastSeen=d.ts;
     $('dot').classList.toggle('on',age<90000);
     if(age<90000&&d.ts!==lastLiveTs){lastLiveTs=d.ts;pushLive(d.a);}
@@ -179,7 +180,7 @@ function pollLive(){
   }).catch(console.warn);
 }
 function startViewer(){
-  if(!FB){if(SH){Promise.resolve(pollSheet()).finally(()=>{pollLive();setInterval(pollLive,5000);});}return;}
+  if(!FB){if(SH){pollSheet();pollLive();setInterval(pollLive,5000);}return;}
   const es=new EventSource(`${FB}/vivo.json`);
   es.addEventListener('put',e=>{
     if(station)return;
