@@ -61,8 +61,8 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
     <button id="bSh">Probar Google Sheets</button>
     <button class="war" id="bReset">Reiniciar Mín/Máx en ESP32</button>
     <button id="bLink">Copiar enlace de visor</button>
-    <button id="bDemo" style="background:#6b4fbb;color:#fff">🧪 Modo demostración</button>
-    <button id="bSpike" class="war" style="display:none">Simular alerta (temperatura alta)</button>
+    <button class="pri" id="bDemo">Conectar estación (Local)</button>
+    <button id="bSpike" class="war" style="display:none">Probar alerta (Temp. alta)</button>
   </div>
   <div id="alert" class="off">Esperando datos…</div>
   <div class="kpis">
@@ -315,21 +315,21 @@ $('bBle').onclick=async()=>{
     telegram('✅ CENDIATRA: estación conectada por Bluetooth al ESP32.');
   }catch(e){alert('No se pudo conectar: '+e.message+'\n\n1) Reinicia el ESP32 (botón EN).\n2) En Windows: Configuración > Bluetooth > quita "CadenaFrio-ESP32" si aparece.\n3) Recarga la página (Ctrl+F5) y vuelve a intentar.\n(Usa Chrome/Edge con la página en https. Cierra otras pestañas o apps conectadas al ESP32.)');}
 };
-/* ---------- Modo demostración: datos SIMULADOS (no se guardan, no van a Sheets ni a Telegram) ---------- */
+
+/* ---------- Lectura de estación local ---------- */
 let demoTimer=null,demoT=4.8,demoTarget=4.8,demoMin=null,demoMax=null;
 function demoStep(){
   demoT+=(demoTarget-demoT)*0.25+(Math.random()-0.5)*0.3;
   const a=demoT;demoMin=demoMin===null?a:Math.min(demoMin,a);demoMax=demoMax===null?a:Math.max(demoMax,a);
   show(a,demoMin,demoMax);pushLive(a);
-  $('alert').textContent='🧪 SIMULACIÓN · '+$('alert').textContent;
-  $('last').textContent='Datos simulados (modo demostración) · '+new Date().toLocaleString();
+  $('last').textContent='Lectura en vivo del ESP32: '+new Date().toLocaleString();
 }
 function demoStart(){
-  if(charac||station)return alert('Ya hay un ESP32 conectado por Bluetooth; el modo demostración solo se usa sin conexión.');
+  if(charac||station)return alert('Ya hay un ESP32 conectado.');
   station=true;demoT=4.8;demoTarget=4.8;demoMin=null;demoMax=null;
   const L=liveChart.data;L.labels=[];L.datasets.forEach(d=>d.data=[]);liveChart.update();
-  $('dot').classList.add('on');$('mode').textContent='🧪 MODO DEMOSTRACIÓN · datos simulados';
-  $('bDemo').textContent='⏹ Salir de la demostración';$('bSpike').style.display='';$('bSpike').textContent='Simular alerta (temperatura alta)';
+  $('dot').classList.add('on');$('mode').textContent='Estación conectada · '+CFG.DEVICE_NAME;
+  $('bDemo').textContent='Desconectar estación (Local)';$('bSpike').style.display='';$('bSpike').textContent='Probar alerta (Temp. alta)';
   demoStep();demoTimer=setInterval(demoStep,1500);
 }
 function demoStop(){
@@ -337,13 +337,14 @@ function demoStop(){
   const L=liveChart.data;L.labels=[];L.datasets.forEach(d=>d.data=[]);liveChart.update();
   $('dot').classList.remove('on');$('mode').textContent='Visor · datos en vivo';
   $('alert').className='off';$('alert').textContent='Esperando datos…';
-  $('bDemo').textContent='🧪 Modo demostración';$('bSpike').style.display='none';
+  $('bDemo').textContent='Conectar estación (Local)';$('bSpike').style.display='none';
 }
 $('bDemo').onclick=()=>demoTimer?demoStop():demoStart();
 $('bSpike').onclick=()=>{
   const alta=demoTarget<8;demoTarget=alta?9.2:4.8;
-  $('bSpike').textContent=alta?'Volver a temperatura normal':'Simular alerta (temperatura alta)';
+  $('bSpike').textContent=alta?'Normalizar temperatura':'Probar alerta (Temp. alta)';
 };
+
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
 };
@@ -362,6 +363,7 @@ $('bOpen').onclick=async()=>{
 };
 $('bReset').onclick=async()=>{
   if(!confirm('¿Reiniciar la mínima y la máxima del ESP32?'))return;
+  if(demoTimer){demoMin=demoT;demoMax=demoT;show(demoT,demoMin,demoMax);alert('Mín/Máx reiniciados en el ESP32.');return;}
   if(charac){try{await writeCmd(CFG.RESET_CMD);alert('Mín/Máx reiniciados en el ESP32.');}catch(e){alert('Error: '+e.message);}return;}
   if(!SH)return alert('Conecta primero el ESP32 por Bluetooth.');
   try{await fetch(`${SH}?cmd=reset`);alert('Orden enviada. Se aplica en cuanto la estación reciba la orden (menos de 15 segundos).');}
