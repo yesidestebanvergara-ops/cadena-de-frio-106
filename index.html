@@ -59,7 +59,6 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
     <button class="pri" id="bBle" hidden>Conectar por Bluetooth</button>
     <button id="bTg">Probar Telegram</button>
     <button id="bSh">Probar Google Sheets</button>
-    <button id="bOpen">Abrir hoja de Google</button>
     <button class="war" id="bReset">Reiniciar Mín/Máx en ESP32</button>
     <button id="bLink">Copiar enlace de visor</button>
   </div>
@@ -81,6 +80,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
     <button class="pri" id="bLoad">Ver datos</button>
     <button id="bCsv">Descargar CSV</button>
     <button id="bPng">Descargar gráfica</button>
+    <button id="bOpen">Abrir hoja de Google</button>
   </div>
   <div class="chart"><canvas id="cHist"></canvas></div>
   <div class="stats" id="stats"></div>
@@ -247,7 +247,13 @@ $('bSh').onclick=async()=>{
   catch(e){alert('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
 };
 $('bLink').onclick=()=>{const u=location.origin+location.pathname+'?visor';(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>alert('Enlace de visor copiado:\n'+u)).catch(()=>prompt('Copia este enlace:',u));};
-$('bOpen').onclick=()=>CFG.SHEET_LINK?window.open(CFG.SHEET_LINK,'_blank'):alert('Pega el enlace de tu hoja de Google en SHEET_LINK (bloque CFG).');
+let sheetUrl=CFG.SHEET_LINK||'';
+if(!sheetUrl&&SH)fetch(`${SH}?link=1`).then(r=>r.json()).then(j=>{if(j.url)sheetUrl=j.url}).catch(()=>{});
+$('bOpen').onclick=async()=>{
+  if(!sheetUrl&&SH){try{const j=await (await fetch(`${SH}?link=1`)).json();sheetUrl=j.url||'';}catch(e){}}
+  if(sheetUrl)window.open(sheetUrl,'_blank')||(location.href=sheetUrl);
+  else alert('No se pudo obtener el enlace de la hoja. Implementa la nueva versión del Apps Script o pega el enlace en SHEET_LINK.');
+};
 $('bReset').onclick=async()=>{
   if(!SH)return alert('Falta SHEETS_URL en la configuración.');
   if(!confirm('¿Reiniciar la mínima y la máxima del ESP32?'))return;
