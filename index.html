@@ -268,7 +268,7 @@ function tgSend(txt){
 }
 function alertaEcoflow(){
   const hora=new Date().toLocaleString('es-CO',{timeZone:'America/Bogota',dateStyle:'short',timeStyle:'medium'});
-  return tgSend(`🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA ECOFLOW\nSede: ${S.name}\nHora: ${hora}`).then(()=>hora);
+  return tgSend(`🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA PROSEGUR LTDA\nSede: ${S.name}\nHora: ${hora}`).then(()=>hora);
 }
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CADENA DE FRÍO: prueba de alerta Telegram');toast('Prueba enviada. Revisa Telegram.');}catch(e){toast('No se pudo enviar: '+e.message);}
