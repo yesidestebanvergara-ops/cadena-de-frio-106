@@ -266,16 +266,16 @@ function tgSend(txt){
   const body=new URLSearchParams({chat_id:CFG.TG_CHAT,text:txt});
   return fetch(`https://api.telegram.org/bot${CFG.TG_TOKEN}/sendMessage`,{method:'POST',mode:'no-cors',body});
 }
-function alertaEcoflow(){
+function alertaEnergia(){
   const hora=new Date().toLocaleString('es-CO',{timeZone:'America/Bogota',dateStyle:'short',timeStyle:'medium'});
-  return tgSend(`🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA PROSEGUR LTDA`).then(()=>hora);
+  return tgSend('🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA').then(()=>hora);
 }
 $('bTg').onclick=async()=>{
   try{await tgSend('✅ CADENA DE FRÍO: prueba de alerta Telegram');toast('Prueba enviada. Revisa Telegram.');}catch(e){toast('No se pudo enviar: '+e.message);}
 };
 $('bSh').onclick=async()=>{
   let h='';
-  try{h=await alertaEcoflow();}catch(e){toast('No se pudo enviar la alerta a Telegram: '+e.message);}
+  try{h=await alertaEnergia();}catch(e){toast('No se pudo enviar la alerta a Telegram: '+e.message);}
   if(!SH)return toast('Falta pegar SHEETS_URL en la configuración.');
   try{await fetch(`${SH}?p=PRUEBA`);toast((h?'Alerta enviada a Telegram a las '+h+'.\n\n':'')+'✔ Conexión con Google Sheets correcta.');}
   catch(e){toast('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
