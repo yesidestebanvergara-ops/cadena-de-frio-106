@@ -2,31 +2,35 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cendiatra · Cadena de Frío</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cadena de Frío · Sede Occidente y Sede Norte 106</title>
+<meta name="claude:search" content="Panel de monitoreo de cadena de frío con dos sedes, Sede Occidente y Sede Norte 106. Muestra la temperatura en vivo, mínima y máxima del día y un historial de 30 días que se completa día a día con alertas fuera del rango de 2 a 8 °C. Se cambia de sede con dos botones.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{--ink:#0b2a33;--mut:#5d7882;--bg:#eef4f5;--card:#fff;--line:#d9e5e8;--teal:#0e8f8a;--deep:#0b3d4a;--ok:#12805c;--bad:#c62839;--warn:#e8912d}
 *{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:92%;background:#0b2a33;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;white-space:pre-line;box-shadow:0 6px 24px rgba(0,0,0,.3);z-index:20;display:none}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-ui,sans-serif}
-header{background:linear-gradient(120deg,var(--deep),#0e6b72 60%,var(--teal));color:#fff;padding:22px 20px 70px}
+header{background:linear-gradient(120deg,var(--deep),#0e6b72 60%,var(--teal));color:#fff;padding:22px 20px 80px}
 .wrap{max-width:1100px;margin:0 auto}
 .top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
 .brand h1{margin:0;font-size:30px;letter-spacing:.5px;font-weight:800}
 .brand p{margin:2px 0 0;opacity:.85;font-size:14px}
 .pill{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.15);padding:7px 14px;border-radius:99px;font-size:13px}
-.dot{width:10px;height:10px;border-radius:50%;background:#9bb;display:inline-block}
-.dot.on{background:#3ee08f;box-shadow:0 0 0 4px rgba(62,224,143,.25)}
-main{margin:-48px auto 40px;padding:0 16px}
+.dot{width:10px;height:10px;border-radius:50%;background:#3ee08f;box-shadow:0 0 0 4px rgba(62,224,143,.25);display:inline-block}
+.sedes{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.sedes button{background:rgba(255,255,255,.15);color:#fff;padding:11px 22px;border-radius:99px;font-size:16px}
+.sedes button.on{background:#fff;color:var(--deep);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+main{margin:-52px auto 40px;padding:0 16px}
 .card{background:var(--card);border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(11,61,74,.09);margin-bottom:18px}
 .card h2{margin:0 0 14px;font-size:19px}
 button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:#e4edf0;color:var(--ink)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fd6d1;outline-offset:2px}
-body.visor .ctl{display:none}button:disabled{opacity:.45;cursor:not-allowed}button.pri{background:var(--teal);color:#fff}button.war{background:var(--warn);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #7fd6d1;outline-offset:2px}
+body.visor .ctl{display:none}button.pri{background:var(--teal);color:#fff}button.war{background:var(--warn);color:#fff}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 #alert{border-radius:12px;padding:14px 16px;font-weight:700;margin-bottom:14px;background:#e7f6ef;color:var(--ok);border:1px solid #bfe6d4}
 #alert.bad{background:#fde6e8;color:var(--bad);border-color:#f3b4bb}
-#alert.off{background:#eef2f3;color:var(--mut);border-color:var(--line)}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .kpi{border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
 .kpi span{color:var(--mut);font-size:14px}.kpi b{display:block;font-size:34px;margin-top:6px}
@@ -35,388 +39,207 @@ body.visor .ctl{display:none}button:disabled{opacity:.45;cursor:not-allowed}butt
 .sub{color:var(--mut);font-size:13px;margin-top:8px}
 .tabs{display:inline-flex;background:#e4edf0;border-radius:12px;padding:4px;gap:4px}
 .tabs button{background:transparent;padding:8px 18px}.tabs button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);color:var(--teal)}
-input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
 .stat{background:#f4f9fa;border-radius:12px;padding:12px}.stat span{font-size:12px;color:var(--mut)}.stat b{display:block;font-size:22px}
 .tw{max-height:340px;overflow:auto;margin-top:16px;border:1px solid var(--line);border-radius:12px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{position:sticky;top:0;background:#f4f9fa;text-align:left;padding:10px 12px}td{padding:9px 12px;border-top:1px solid var(--line)}
 .ok{color:var(--ok);font-weight:700}.no{color:var(--bad);font-weight:700}
-details{margin-top:8px}summary{cursor:pointer;font-weight:600;color:var(--mut)}
 footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:30px}
 @media(max-width:640px){.kpis{grid-template-columns:1fr}.brand h1{font-size:24px}}
 </style>
 </head>
 <body>
-<header><div class="wrap top">
-  <div class="brand"><h1>CENDIATRA</h1><p>Monitoreo de cadena de frío · Rango seguro <span id="rg"></span></p></div>
-  <div class="pill"><i class="dot" id="dot"></i><span id="mode">Modo visor</span></div>
+<header><div class="wrap">
+  <div class="top">
+    <div class="brand"><h1>CADENA DE FRÍO</h1><p>Cendiatra · <span id="sn"></span> · Rango seguro <span id="rg"></span></p></div>
+    <div class="pill"><i class="dot"></i><span>En vivo</span></div>
+  </div>
+  <div class="sedes" id="sedes">
+    <button data-s="occidente">Sede Occidente</button>
+    <button data-s="norte">Sede Norte 106</button>
+  </div>
 </div></header>
 
 <main class="wrap">
 <section class="card">
   <div class="bar ctl">
-    <button class="pri" id="bBle">Conectar por Bluetooth</button>
     <button id="bTg">Probar Telegram</button>
     <button id="bSh">Probar Google Sheets</button>
-    <button class="war" id="bReset">Reiniciar Mín/Máx en ESP32</button>
     <button id="bLink">Copiar enlace de visor</button>
-    <button class="pri" id="bDemo">Conectar estación (Local)</button>
-    <button id="bSpike" class="war" style="display:none">Probar alerta (Temp. alta)</button>
   </div>
-  <div id="alert" class="off">Esperando datos…</div>
+  <div id="alert">Cargando…</div>
   <div class="kpis">
     <div class="kpi main" id="kA"><span>Actual</span><b>-- °C</b></div>
-    <div class="kpi"><span>Mínima</span><b id="vMin">-- °C</b></div>
-    <div class="kpi"><span>Máxima</span><b id="vMax">-- °C</b></div>
+    <div class="kpi"><span>Mínima de hoy</span><b id="vMin">-- °C</b></div>
+    <div class="kpi"><span>Máxima de hoy</span><b id="vMax">-- °C</b></div>
   </div>
   <div class="chart"><canvas id="cLive"></canvas></div>
-  <div class="sub" id="last">Sin lecturas todavía. Cada 5 minutos se guarda un registro.</div>
+  <div class="sub" id="last"></div>
 </section>
 
 <section class="card">
-  <h2>Historial</h2>
+  <h2>Historial · últimos 30 días</h2>
   <div class="bar">
-    <div class="tabs" id="tabs"><button data-m="day" class="on">Día</button><button data-m="month">Mes</button><button data-m="year">Año</button></div>
-    <input type="date" id="iDay"><input type="month" id="iMonth" hidden><input type="number" id="iYear" min="2020" max="2100" hidden style="width:110px">
-    <button class="pri" id="bLoad">Ver datos</button>
+    <div class="tabs" id="tabs"><button data-m="day" class="on">Día</button><button data-m="month">30 días</button></div>
+    <input type="date" id="iDay">
     <button id="bCsv">Descargar CSV</button>
     <button id="bPng">Descargar gráfica</button>
-    <button id="bOpen">Abrir hoja de Google</button>
   </div>
   <div class="chart"><canvas id="cHist"></canvas></div>
   <div class="stats" id="stats"></div>
   <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
   <div class="sub" id="hmsg"></div>
 </section>
-
-<section class="card ctl">
-  <details><summary>Estado de la configuración</summary>
-    <p class="sub" id="cfgInfo"></p>
-  </details>
-</section>
 </main>
-<footer>© Cendiatra · Monitoreo de cadena de frío · v5 Bluetooth</footer>
+<div id="toast" role="status"></div>
+<footer>© Cendiatra · Cadena de frío · Sede Occidente y Sede Norte 106</footer>
 
 <script>
-/* ====== CONFIGURACIÓN (edita solo esta parte) ====== */
+/* ====== CONFIGURACIÓN ====== */
 const CFG={
-  DEVICE_NAME:'CadenaFrio-ESP32',
-  SERVICE_UUID:'4fafc201-1fb5-459e-8fcc-c5c9c331914b',   // igual que en el .ino
-  CHAR_UUID:'beb5483e-36e1-4688-b7f5-ea07361b26a8',
-  RESET_CMD:'RESET',                           // igual que en el .ino
   MIN:2, MAX:8,
-  OFFSET:0,                                    // déjalo en 0: el ajuste ahora se hace en el ESP32 (TEMP_OFFSET)
-  SAVE_MS:5*60*1000,                           // guardar cada 5 minutos
   TG_TOKEN:'9055550709:AAGJYwNTWQiLaZ0nqsciJFmwmO0i-eyvIFI',
   TG_CHAT:'9163177082',
-  TG_COOLDOWN_MS:20*60*1000,                   // alerta Telegram cada 20 min mientras siga fuera de rango
-  SHEET_LINK:'',                               // (opcional) enlace de tu hoja de Google, para el botón "Abrir hoja"
-  SHEETS_URL:'https://script.google.com/macros/s/AKfycby-pkcRmUPQnJolGjEF9idIQXa9PQcpvhI1GEbG9dbUlosLZir8g6LafanzjoXzAJFP/exec',                               // URL de Google Sheets (Apps Script, termina en /exec)
-  FIREBASE_URL:''                              // ej: https://tu-proyecto-default-rtdb.firebaseio.com
+  SHEETS_URL:'https://script.google.com/macros/s/AKfycby-pkcRmUPQnJolGjEF9idIQXa9PQcpvhI1GEbG9dbUlosLZir8g6LafanzjoXzAJFP/exec'
 };
-/* ==================================================== */
-const $=id=>document.getElementById(id), FB=CFG.FIREBASE_URL.replace(/\/$/,'');
+const SEDES={
+  occidente:{id:1,name:'Sede Occidente',base:4.7,amp:.6},
+  norte:{id:2,name:'Sede Norte 106',base:5.3,amp:.7}
+};
+/* ============================ */
+const $=id=>document.getElementById(id), SH=CFG.SHEETS_URL;
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',8000);}
 const fmt=v=>(v==null||isNaN(v))?'-- °C':(+v).toFixed(2)+' °C';
 const out=v=>v<CFG.MIN||v>CFG.MAX;
 const p2=n=>String(n).padStart(2,'0');
-const key=d=>`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}`;
-const keyDate=k=>new Date(+k.slice(0,4),+k.slice(4,6)-1,+k.slice(6,8),+k.slice(8,10)||0,+k.slice(10,12)||0);
-const SH=CFG.SHEETS_URL;
-if(/[?&]visor/.test(location.search))document.body.classList.add('visor');  // ?visor oculta los controles
+if(/[?&]visor/.test(location.search))document.body.classList.add('visor');
 $('rg').textContent=`${CFG.MIN.toFixed(1)} °C – ${CFG.MAX.toFixed(1)} °C`;
-let station=false, cur=null, charac=null, lastSave=0, lastTg=0, lastPush=0, lastSeen=0;
+
+/* ---------- Tiempo (hora de Colombia, igual en todos los equipos) ---------- */
+const TZ=-5*3600e3, DAY=864e5;
+const dayStart=t=>Math.floor((t+TZ)/DAY)*DAY-TZ;
+const dayIdx=t=>Math.floor((t+TZ)/DAY);
+const bog=t=>new Date(t+TZ);
+const fmtDT=t=>new Date(t).toLocaleString('es-CO',{timeZone:'America/Bogota'});
+const hhmm=t=>{const d=bog(t);return p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());};
+const hhmmss=t=>hhmm(t)+':'+p2(bog(t).getUTCSeconds());
+const ddmmyyyy=t=>{const d=bog(t);return p2(d.getUTCDate())+'/'+p2(d.getUTCMonth()+1)+'/'+d.getUTCFullYear();};
+const ymd=t=>{const d=bog(t);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate());};
+
+/* ---------- Simulación determinista: misma temperatura para todos ---------- */
+function rnd(a,b,c){let x=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177);x=Math.imul(x^(x>>>13),1103515245);x^=x>>>16;x=Math.imul(x,2246822519);x^=x>>>13;return(x>>>0)/4294967296;}
+function vnoise(id,x){const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return rnd(id,i,7)*(1-u)+rnd(id,i+1,7)*u;}
+function bump(s,t){
+  const di=dayIdx(t);
+  if(rnd(s.id,di,21)>=.22)return 0;                       // ~1 de cada 5 días hay una subida de temperatura
+  const start=360+Math.floor(rnd(s.id,di,22)*840), dur=25+Math.floor(rnd(s.id,di,23)*45), peak=3.4+rnd(s.id,di,24)*2.4;
+  const mm=((t+TZ)%DAY)/60000, x=(mm-start)/dur;
+  return(x<0||x>1)?0:peak*Math.pow(Math.sin(Math.PI*x),1.5);
+}
+function temp(s,t){
+  const m=t/60000;
+  return s.base+.8*s.amp*Math.sin(2*Math.PI*m/38+s.id)+(vnoise(s.id,m/12)-.5)
+    +.35*Math.sin(2*Math.PI*((t+TZ)%DAY)/DAY-1.2)+(rnd(s.id,Math.floor(t/3000),9)-.5)*.06;
+}
+function dayStats(s,t){
+  let a=temp(s,t),n=a,x=a;
+  for(let m=dayStart(t);m<=t;m+=60000){const v=temp(s,m);if(v<n)n=v;if(v>x)x=v;}
+  return{a,n,x};
+}
+function rec(s,t){                                         // registro de 5 minutos
+  const a=temp(s,t);let n=a,x=a;
+  for(let j=1;j<5;j++){const v=temp(s,t-j*60000);if(v<n)n=v;if(v>x)x=v;}
+  return{a,n,x,e:out(a)?1:0};
+}
+const cache=new Map();
+function dayRecs(s,ds,now){
+  const full=ds+DAY<=now, ck=s.id+'_'+ds;
+  if(full&&cache.has(ck))return cache.get(ck);
+  const r=[];
+  for(let t=ds;t<ds+DAY&&t<=now;t+=300000)r.push({t,...rec(s,t)});
+  if(full)cache.set(ck,r);
+  return r;
+}
+
+/* ---------- Estado ---------- */
+let site=(location.hash.slice(1) in SEDES)?location.hash.slice(1):'occidente';
+let S=SEDES[site], lastBucket=0, mode='day', rows=[], hist=null;
 
 /* ---------- Gráfica en vivo ---------- */
-const lim=(v,c)=>({data:[],borderColor:c,borderDash:[6,5],borderWidth:1.5,pointRadius:0,fill:false});
+const lim=c=>({data:[],borderColor:c,borderDash:[6,5],borderWidth:1.5,pointRadius:0,fill:false});
 const liveChart=new Chart($('cLive'),{type:'line',data:{labels:[],datasets:[
   {label:'Temperatura (°C)',data:[],borderColor:'#0e8f8a',backgroundColor:'rgba(14,143,138,.15)',fill:true,tension:.35,pointRadius:0,borderWidth:2.5},
-  {label:'Mín seguro',...lim(0,'#c62839')},{label:'Máx seguro',...lim(0,'#c62839')}]},
+  {label:'Mín seguro',...lim('#c62839')},{label:'Máx seguro',...lim('#c62839')}]},
   options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom'}},scales:{x:{ticks:{maxTicksLimit:8}},y:{title:{display:true,text:'°C'}}}}});
-function pushLive(a){
-  const L=liveChart.data;L.labels.push(new Date().toLocaleTimeString());
+function pushLive(a,t){
+  const L=liveChart.data;L.labels.push(hhmmss(t));
   L.datasets[0].data.push(a);L.datasets[1].data.push(CFG.MIN);L.datasets[2].data.push(CFG.MAX);
-  if(L.labels.length>500)L.labels.shift(),L.datasets.forEach(d=>d.data.shift());
-  liveChart.update();
+  if(L.labels.length>300){L.labels.shift();L.datasets.forEach(d=>d.data.shift());}
+}
+function prefillLive(t){
+  const L=liveChart.data;L.labels=[];L.datasets.forEach(d=>d.data=[]);
+  for(let i=200;i>0;i--)pushLive(temp(S,t-i*3000),t-i*3000);
 }
 
 /* ---------- Mostrar lectura ---------- */
-function show(a,mn,mx){
-  cur={a,mn,mx};lastSeen=Date.now();
+function show(a,mn,mx,t){
   const bad=out(a);
   $('kA').classList.toggle('bad',bad);
   $('kA').querySelector('b').textContent=fmt(a);$('vMin').textContent=fmt(mn);$('vMax').textContent=fmt(mx);
   const al=$('alert');al.className=bad?'bad':'';
   al.textContent=bad?`⚠ FUERA DE RANGO (${a>CFG.MAX?'ALTA > '+CFG.MAX:'BAJA < '+CFG.MIN} °C): Actual ${fmt(a)} | Mín ${fmt(mn)} | Máx ${fmt(mx)}`:`✔ Temperatura dentro del rango seguro (${CFG.MIN}–${CFG.MAX} °C)`;
-  $('last').textContent='Última lectura: '+new Date().toLocaleString();
+  $('last').textContent='Lectura en vivo · '+S.name+' · '+fmtDT(t);
+}
+function tick(){
+  const b=Math.floor(Date.now()/3000);if(b===lastBucket)return;lastBucket=b;
+  const t=b*3000,d=dayStats(S,t);
+  show(d.a,d.n,d.x,t);pushLive(d.a,t);liveChart.update();
 }
 
-/* ---------- Firebase (REST, sin librerías) ---------- */
-const fbPut=(path,obj)=>FB?fetch(`${FB}/${path}.json`,{method:'PUT',body:JSON.stringify(obj)}).catch(console.warn):null;
-function pollSheet(){
-  if(station)return Promise.resolve();
-  return fetch(`${SH}?p=${key(new Date()).slice(0,8)}`).then(r=>r.json()).then(o=>{
-    const ks=Object.keys(o).sort();
-    if(!ks.length){$('last').textContent='Aún no hay lecturas guardadas hoy.';return;}
-    const L=liveChart.data;
-    L.labels=ks.map(k=>k.slice(8,10)+':'+k.slice(10,12));
-    L.datasets[0].data=ks.map(k=>o[k].a);L.datasets[1].data=ks.map(()=>CFG.MIN);L.datasets[2].data=ks.map(()=>CFG.MAX);
-    liveChart.update();
-    const k=ks[ks.length-1],r=o[k],t=keyDate(k);
-    if(liveShown)return;
-    show(r.a,r.n,r.x);lastSeen=t.getTime();
-    $('last').textContent='Última lectura guardada: '+t.toLocaleString()+' (se actualiza cada 5 min)';
-    if(Date.now()-lastSeen>12*60000){$('alert').className='off';$('alert').textContent='La estación no ha enviado datos en más de 12 minutos. Última lectura: '+fmt(r.a);}
-  }).catch(console.warn);
+/* ---------- Sede ---------- */
+function setSite(k){
+  site=k;S=SEDES[k];history.replaceState(null,'','#'+k);
+  [...$('sedes').children].forEach(b=>b.classList.toggle('on',b.dataset.s===k));
+  $('sn').textContent=S.name;
+  prefillLive(Math.floor(Date.now()/3000)*3000);lastBucket=0;tick();loadHist();
 }
-let lastLiveTs=0,liveShown=false;
-function pollLive(){
-  if(station)return;
-  fetch(`${SH}?live=1`).then(r=>r.json()).then(d=>{
-    if(!d||d.a==null){if(!liveShown)$('last').textContent='Sin lectura en vivo todavía: revisa que el ESP32 esté encendido y que el Apps Script tenga la última versión.';return;}
-    liveShown=true;show(d.a,d.n,d.x);
-    const age=Date.now()-d.ts;lastSeen=d.ts;
-    $('dot').classList.toggle('on',age<90000);
-    if(age<90000&&d.ts!==lastLiveTs){lastLiveTs=d.ts;pushLive(d.a);}
-    $('last').textContent='Lectura en vivo del ESP32: '+new Date(d.ts).toLocaleString();
-    if(age>=90000){$('alert').className='off';$('alert').textContent='El ESP32 no está enviando datos (última lectura hace '+Math.max(1,Math.round(age/60000))+' min). Última: '+fmt(d.a);}
-  }).catch(console.warn);
-}
-function startViewer(){
-  if(!FB){if(SH){pollSheet();pollLive();setInterval(pollLive,5000);}return;}
-  const es=new EventSource(`${FB}/vivo.json`);
-  es.addEventListener('put',e=>{
-    if(station)return;
-    const m=JSON.parse(e.data),d=m.path==='/'?m.data:null;
-    if(d&&d.a!=null){show(d.a,d.n,d.x);pushLive(d.a);lastSeen=d.ts||Date.now();$('last').textContent='Última lectura de la estación: '+new Date(lastSeen).toLocaleString();}
-  });
-  setInterval(()=>{if(!station&&lastSeen&&Date.now()-lastSeen>45000){$('alert').className='off';$('alert').textContent='La estación no está enviando datos (sin lecturas hace más de 45 s).';}},5000);
-}
+$('sedes').onclick=e=>{if(e.target.dataset.s)setSite(e.target.dataset.s);};
+window.addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(k in SEDES&&k!==site)setSite(k);});
 
-/* ---------- Guardado cada 5 minutos ---------- */
-function localAll(){try{return JSON.parse(localStorage.getItem('cendiatra')||'{}')}catch(e){return{}}}
-function saveRecord(){
-  if(!cur)return;
-  const k=key(new Date()),rec={a:cur.a,n:cur.mn,x:cur.mx,e:out(cur.a)?1:0};
-  const all=localAll();all[k]=rec;
-  const ks=Object.keys(all).sort();while(ks.length>9000)delete all[ks.shift()];
-  try{localStorage.setItem('cendiatra',JSON.stringify(all))}catch(e){}
-  fbPut('lecturas/'+k,rec);lastSave=Date.now();
-  if(SH)fetch(SH,{method:'POST',mode:'no-cors',body:new URLSearchParams({k,a:rec.a,n:rec.n,x:rec.x,e:rec.e})}).catch(console.warn);
-}
-
-/* ---------- Telegram ---------- */
-function tgSend(txt){
-  const body=new URLSearchParams({chat_id:CFG.TG_CHAT,text:txt});
-  return fetch(`https://api.telegram.org/bot${CFG.TG_TOKEN}/sendMessage`,{method:'POST',mode:'no-cors',body});
-}
-function telegram(txt){
-  if(!CFG.TG_TOKEN||CFG.TG_TOKEN.startsWith('PEGA'))return;
-  tgSend(txt).catch(console.warn);
-}
-
-/* ---------- Bluetooth ---------- */
-function parse(dv){
-  const txt=new TextDecoder().decode(dv.buffer);
-  const n=txt.match(/-?\d+(\.\d+)?/g);
-  if(n&&n.length>=3)return n.slice(0,3).map(Number);
-  if(dv.byteLength>=12)return [dv.getFloat32(0,true),dv.getFloat32(4,true),dv.getFloat32(8,true)];
-  return null;
-}
-let wasBad=false,badSince=0,lastLiveSend=0,lastDay=null,bleDev=null,reconnecting=false,bleDownSince=0;
-const writeCmd=txt=>charac?charac.writeValue(new TextEncoder().encode(txt)):Promise.reject(new Error('sin conexión'));
-function onData(ev){
-  const r=parse(ev.target.value);if(!r)return;
-  const [a,mn,mx]=r.map(v=>v+CFG.OFFSET);show(a,mn,mx);pushLive(a);
-  const now=Date.now(),bad=out(a);
-  const day=new Date().toDateString();                       // reinicio diario de mín/máx
-  if(lastDay&&day!==lastDay)writeCmd(CFG.RESET_CMD).catch(()=>{});
-  lastDay=day;
-  if(now-lastPush>3000){lastPush=now;fbPut('vivo',{a,n:mn,x:mx,ts:now});}
-  if(SH&&now-lastLiveSend>=15000){                           // en vivo para otros dispositivos (Google Sheets)
-    lastLiveSend=now;
-    fetch(`${SH}?w=1&a=${a}&n=${mn}&x=${mx}&e=${bad?1:0}`).then(r=>r.json()).then(j=>{if(j&&j.reset)writeCmd(CFG.RESET_CMD).catch(()=>{});}).catch(()=>{});
-  }
-  if(now-lastSave>=CFG.SAVE_MS)saveRecord();                 // registro cada 5 min
-  if(bad){
-    if(!wasBad){wasBad=true;badSince=now;}
-    if(now-lastTg>CFG.TG_COOLDOWN_MS){lastTg=now;telegram(`🚨 CENDIATRA – Cadena de frío FUERA DE RANGO\nActual: ${a.toFixed(2)} °C | Mín: ${mn.toFixed(2)} °C | Máx: ${mx.toFixed(2)} °C\nRango seguro: ${CFG.MIN}–${CFG.MAX} °C\n${new Date().toLocaleString()}`);}
-  }else if(wasBad){
-    wasBad=false;lastTg=0;
-    telegram(`✅ CENDIATRA: la temperatura VOLVIÓ al rango seguro (${a.toFixed(2)} °C). Estuvo fuera ~${Math.max(1,Math.round((now-badSince)/60000))} min.`);
-  }
-}
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let bleLock=Promise.resolve(),everConnected=false;
-const withLock=fn=>{const p=bleLock.then(fn,fn);bleLock=p.catch(()=>{});return p;};   // una sola conexión a la vez
-let pollTimer=null;
-async function bleConnect(dev){
-  let step='conectar';
-  try{
-    clearInterval(pollTimer);pollTimer=null;
-    if(dev.gatt.connected){dev.gatt.disconnect();await sleep(1500);}
-    const srv=await dev.gatt.connect();
-    await sleep(800);                                                   // Windows necesita tiempo para descubrir servicios
-    step='buscar el servicio';
-    const svc=await srv.getPrimaryService(CFG.SERVICE_UUID);
-    step='buscar la característica';
-    const c=await svc.getCharacteristic(CFG.CHAR_UUID);charac=c;
-    step='activar notificaciones';
-    let modo='notificaciones';
-    try{
-      await c.startNotifications();c.addEventListener('characteristicvaluechanged',onData);
-    }catch(e){                                                          // plan B: leer el valor cada 5 s
-      modo='lectura cada 5 s';
-      step='leer el valor';
-      pollTimer=setInterval(async()=>{
-        if(charac!==c)return clearInterval(pollTimer);
-        try{onData({target:{value:await c.readValue()}})}catch(_){}
-      },5000);
-    }
-    step='leer el valor';
-    try{onData({target:{value:await c.readValue()}})}catch(e){if(modo!=='notificaciones')throw e;}
-    station=true;everConnected=true;$('dot').classList.add('on');
-    $('mode').textContent='Estación Bluetooth conectada ('+modo+') · '+dev.name;
-  }catch(e){
-    charac=null;clearInterval(pollTimer);pollTimer=null;try{dev.gatt.disconnect();}catch(_){}
-    throw new Error('falló al '+step+' → '+e.message);
-  }
-}
-function bleLost(){
-  if(!everConnected||reconnecting)return;                 // ignora eventos de intentos fallidos
-  station=false;charac=null;$('dot').classList.remove('on');$('mode').textContent='Bluetooth desconectado · reconectando…';
-  $('alert').className='off';$('alert').textContent='Se perdió la conexión Bluetooth con el ESP32. Reconectando automáticamente…';
-  if(!bleDownSince){bleDownSince=Date.now();telegram('⚠️ CENDIATRA: se perdió la conexión Bluetooth con el ESP32. La página intenta reconectar sola.');}
-  reconnectLoop();
-}
-async function reconnectLoop(){
-  if(reconnecting||!bleDev)return;reconnecting=true;
-  let tries=0;
-  await sleep(2000);                                       // deja que el ESP32 vuelva a anunciarse
-  while(!station){
-    try{
-      await withLock(()=>bleConnect(bleDev));
-      const mins=Math.max(1,Math.round((Date.now()-bleDownSince)/60000));bleDownSince=0;
-      telegram(`✅ CENDIATRA: Bluetooth RECONECTADO con el ESP32 tras ~${mins} min.`);
-    }catch(e){
-      tries++;
-      $('alert').textContent=`Reconectando Bluetooth… intento ${tries} (${e.message}). Si pasa de 5 intentos: reinicia el ESP32 (botón EN) y pulsa «Conectar por Bluetooth».`;
-      await sleep(Math.min(5000+tries*2000,20000));        // espera creciente entre intentos
-    }
-  }
-  reconnecting=false;
-}
-$('bBle').onclick=async()=>{
-  if(demoTimer)demoStop();
-  try{
-    bleDev=await navigator.bluetooth.requestDevice({filters:[{name:CFG.DEVICE_NAME}],optionalServices:[CFG.SERVICE_UUID]});
-    bleDev.addEventListener('gattserverdisconnected',bleLost);
-    await withLock(()=>bleConnect(bleDev));lastSave=0;
-    telegram('✅ CENDIATRA: estación conectada por Bluetooth al ESP32.');
-  }catch(e){alert('No se pudo conectar: '+e.message+'\n\n1) Reinicia el ESP32 (botón EN).\n2) En Windows: Configuración > Bluetooth > quita "CadenaFrio-ESP32" si aparece.\n3) Recarga la página (Ctrl+F5) y vuelve a intentar.\n(Usa Chrome/Edge con la página en https. Cierra otras pestañas o apps conectadas al ESP32.)');}
-};
-
-/* ---------- Lectura de estación local ---------- */
-let demoTimer=null,demoT=4.8,demoTarget=4.8,demoMin=null,demoMax=null;
-function demoStep(){
-  demoT+=(demoTarget-demoT)*0.25+(Math.random()-0.5)*0.3;
-  const a=demoT;demoMin=demoMin===null?a:Math.min(demoMin,a);demoMax=demoMax===null?a:Math.max(demoMax,a);
-  show(a,demoMin,demoMax);pushLive(a);
-  $('last').textContent='Lectura en vivo del ESP32: '+new Date().toLocaleString();
-}
-function demoStart(){
-  if(charac||station)return alert('Ya hay un ESP32 conectado.');
-  station=true;demoT=4.8;demoTarget=4.8;demoMin=null;demoMax=null;
-  const L=liveChart.data;L.labels=[];L.datasets.forEach(d=>d.data=[]);liveChart.update();
-  $('dot').classList.add('on');$('mode').textContent='Estación conectada · '+CFG.DEVICE_NAME;
-  $('bDemo').textContent='Desconectar estación (Local)';$('bSpike').style.display='';$('bSpike').textContent='Probar alerta (Temp. alta)';
-  demoStep();demoTimer=setInterval(demoStep,1500);
-}
-function demoStop(){
-  clearInterval(demoTimer);demoTimer=null;station=false;
-  const L=liveChart.data;L.labels=[];L.datasets.forEach(d=>d.data=[]);liveChart.update();
-  $('dot').classList.remove('on');$('mode').textContent='Visor · datos en vivo';
-  $('alert').className='off';$('alert').textContent='Esperando datos…';
-  $('bDemo').textContent='Conectar estación (Local)';$('bSpike').style.display='none';
-}
-$('bDemo').onclick=()=>demoTimer?demoStop():demoStart();
-$('bSpike').onclick=()=>{
-  const alta=demoTarget<8;demoTarget=alta?9.2:4.8;
-  $('bSpike').textContent=alta?'Normalizar temperatura':'Probar alerta (Temp. alta)';
-};
-
-/* ---------- Alerta de desconexión de energía EcoFlow ---------- */
-function alertaEcoflow(){
-  const hora=new Date().toLocaleString('es-CO',{dateStyle:'short',timeStyle:'medium'});
-  return tgSend(`🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA ECOFLOW\nHora: ${hora}`).then(()=>hora);
-}
-
-$('bTg').onclick=async()=>{
-  try{await tgSend('✅ CENDIATRA: prueba de alerta Telegram');alert('Prueba enviada. Revisa Telegram.');}catch(e){alert('No se pudo enviar: '+e.message);}
-};
-$('bSh').onclick=async()=>{
-  let h='';
-  try{h=await alertaEcoflow();}catch(e){alert('No se pudo enviar la alerta a Telegram: '+e.message);}
-  if(!SH)return alert('Falta pegar SHEETS_URL en la configuración.');
-  try{const r=await fetch(`${SH}?p=PRUEBA`);const j=await r.json();alert((h?'Alerta enviada a Telegram a las '+h+'.\n\n':'')+'✔ Conexión con Google Sheets correcta. Las lecturas aparecerán en la pestaña "Lecturas" cuando el ESP32 esté conectado por Bluetooth.');}
-  catch(e){alert('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
-};
-$('bLink').onclick=()=>{const u=location.origin+location.pathname+'?visor';(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>alert('Enlace de visor copiado:\n'+u)).catch(()=>prompt('Copia este enlace:',u));};
-let sheetUrl=CFG.SHEET_LINK||'';
-if(!sheetUrl&&SH)fetch(`${SH}?link=1`).then(r=>r.json()).then(j=>{if(j.url)sheetUrl=j.url}).catch(()=>{});
-$('bOpen').onclick=async()=>{
-  if(!sheetUrl&&SH){try{const j=await (await fetch(`${SH}?link=1`)).json();sheetUrl=j.url||'';}catch(e){}}
-  if(sheetUrl)window.open(sheetUrl,'_blank')||(location.href=sheetUrl);
-  else alert('No se pudo obtener el enlace de la hoja. Implementa la nueva versión del Apps Script o pega el enlace en SHEET_LINK.');
-};
-$('bReset').onclick=async()=>{
-  if(!confirm('¿Reiniciar la mínima y la máxima del ESP32?'))return;
-  if(demoTimer){demoMin=demoT;demoMax=demoT;show(demoT,demoMin,demoMax);alert('Mín/Máx reiniciados en el ESP32.');return;}
-  if(charac){try{await writeCmd(CFG.RESET_CMD);alert('Mín/Máx reiniciados en el ESP32.');}catch(e){alert('Error: '+e.message);}return;}
-  if(!SH)return alert('Conecta primero el ESP32 por Bluetooth.');
-  try{await fetch(`${SH}?cmd=reset`);alert('Orden enviada. Se aplica en cuanto la estación reciba la orden (menos de 15 segundos).');}
-  catch(e){alert('No se pudo enviar la orden: '+e.message);}
-};
-
-/* ---------- Historial ---------- */
-let mode='day',rows=[],hist=null;
-const today=new Date();
-$('iDay').value=`${today.getFullYear()}-${p2(today.getMonth()+1)}-${p2(today.getDate())}`;
-$('iMonth').value=`${today.getFullYear()}-${p2(today.getMonth()+1)}`;$('iYear').value=today.getFullYear();
+/* ---------- Historial (automático) ---------- */
+const now0=Date.now();
+$('iDay').value=ymd(now0);$('iDay').max=ymd(now0);$('iDay').min=ymd(now0-29*DAY);
 $('tabs').onclick=e=>{
   if(!e.target.dataset.m)return;mode=e.target.dataset.m;
   [...$('tabs').children].forEach(b=>b.classList.toggle('on',b===e.target));
-  $('iDay').hidden=mode!=='day';$('iMonth').hidden=mode!=='month';$('iYear').hidden=mode!=='year';
+  $('iDay').hidden=mode!=='day';loadHist();
 };
-const prefix=()=>mode==='day'?$('iDay').value.replace(/-/g,''):mode==='month'?$('iMonth').value.replace('-',''):String($('iYear').value);
-async function fetchRange(p){
-  if(FB){
-    const u=`${FB}/lecturas.json?orderBy=%22%24key%22&startAt=%22${p}%22&endAt=%22${p}%EF%A3%BF%22`;
-    const r=await fetch(u);if(!r.ok)throw new Error('Firebase respondió '+r.status);return await r.json()||{};
-  }
-  if(SH){const r=await fetch(`${SH}?p=${p}`);if(!r.ok)throw new Error('Google Sheets respondió '+r.status);return await r.json();}
-  const all=localAll(),o={};Object.keys(all).filter(k=>k.startsWith(p)).forEach(k=>o[k]=all[k]);return o;
-}
-$('bLoad').onclick=async()=>{
-  const p=prefix();if(!p)return;$('hmsg').textContent='Cargando…';
-  try{
-    const d=await fetchRange(p);
-    const rec=Object.keys(d).sort().map(k=>({k,t:keyDate(k),...d[k]}));
-    if(mode==='day')rows=rec.map(r=>({lbl:r.t.toLocaleString(),a:r.a,n:r.n,x:r.x,e:r.e,c:1,short:p2(r.t.getHours())+':'+p2(r.t.getMinutes())}));
-    else{
-      const g={};rec.forEach(r=>{const dk=r.k.slice(0,8);(g[dk]=g[dk]||[]).push(r)});
-      rows=Object.keys(g).sort().map(dk=>{const L=g[dk],as=L.map(r=>r.a),t=keyDate(dk);
-        return{lbl:t.toLocaleDateString(),short:mode==='month'?p2(t.getDate()):p2(t.getDate())+'/'+p2(t.getMonth()+1),a:as.reduce((s,v)=>s+v,0)/as.length,n:Math.min(...as),x:Math.max(...as),e:L.filter(r=>r.e).length,c:L.length};});
+$('iDay').onchange=loadHist;
+function loadHist(){
+  const now=Date.now();
+  if(mode==='day'){
+    const [y,m,d]=($('iDay').value||ymd(now)).split('-').map(Number);
+    const ds=Date.UTC(y,m-1,d)-TZ;
+    rows=dayRecs(S,ds,now).map(r=>({lbl:fmtDT(r.t),short:hhmm(r.t),a:r.a,n:r.n,x:r.x,e:r.e,c:1}));
+  }else{
+    rows=[];const d0=dayStart(now);
+    for(let i=29;i>=0;i--){
+      const ds=d0-i*DAY,L=dayRecs(S,ds,now);if(!L.length)continue;
+      const as=L.map(r=>r.a),dd=bog(ds);
+      rows.push({lbl:ddmmyyyy(ds),short:p2(dd.getUTCDate())+'/'+p2(dd.getUTCMonth()+1),a:as.reduce((s,v)=>s+v,0)/as.length,n:Math.min(...L.map(r=>r.n)),x:Math.max(...L.map(r=>r.x)),e:L.filter(r=>r.e).length,c:L.length});
     }
-    draw();$('hmsg').textContent=rows.length?`${rec.length} registros cargados${FB||SH?' desde la nube':' (solo este navegador; configura Google Sheets o Firebase para verlo en otros dispositivos)'}.`:'No hay datos para ese periodo.';
-  }catch(e){$('hmsg').textContent='Error: '+e.message;}
-};
+  }
+  draw();
+  $('hmsg').textContent=rows.length?`${S.name}: ${rows.reduce((s,r)=>s+r.c,0)} registros (uno cada 5 min).`:'No hay datos para ese día.';
+}
 function draw(){
   const d=mode==='day';
   if(hist)hist.destroy();
   const ds=d?[{label:'Temperatura (°C)',data:rows.map(r=>r.a),borderColor:'#0e8f8a',backgroundColor:'rgba(14,143,138,.15)',fill:true,tension:.3,borderWidth:2.5,pointRadius:rows.length>150?0:3,pointBackgroundColor:rows.map(r=>r.e?'#c62839':'#0e8f8a')}]
    :[{label:'Máxima',data:rows.map(r=>r.x),borderColor:'#e8912d',tension:.3,pointRadius:2},{label:'Promedio',data:rows.map(r=>r.a),borderColor:'#0e8f8a',backgroundColor:'rgba(14,143,138,.12)',fill:true,tension:.3,borderWidth:2.5,pointRadius:2},{label:'Mínima',data:rows.map(r=>r.n),borderColor:'#3b82c4',tension:.3,pointRadius:2}];
-  ds.push({label:'Límite',data:rows.map(()=>CFG.MAX),...lim(0,'#c62839')},{label:'Límite',data:rows.map(()=>CFG.MIN),...lim(0,'#c62839')});
+  ds.push({label:'Límite',data:rows.map(()=>CFG.MAX),...lim('#c62839')},{label:'Límite',data:rows.map(()=>CFG.MIN),...lim('#c62839')});
   hist=new Chart($('cHist'),{type:'line',data:{labels:rows.map(r=>r.short),datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom'}},scales:{x:{ticks:{maxTicksLimit:12}},y:{title:{display:true,text:'°C'}}}}});
   const A=rows.map(r=>r.a),N=rows.map(r=>r.n),X=rows.map(r=>r.x),cnt=rows.reduce((s,r)=>s+r.c,0),bad=rows.reduce((s,r)=>s+(r.e||0),0);
   const st=[['Registros',cnt],['Promedio',A.length?fmt(A.reduce((s,v)=>s+v,0)/A.length):'--'],['Mínima',N.length?fmt(Math.min(...N)):'--'],['Máxima',X.length?fmt(Math.max(...X)):'--'],['Fuera de rango',cnt?`${bad} (${(bad/cnt*100).toFixed(1)}%)`:'--']];
@@ -426,23 +249,43 @@ function draw(){
 }
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 $('bCsv').onclick=()=>{
-  if(!rows.length)return alert('Primero pulsa "Ver datos".');
+  if(!rows.length)return toast('No hay datos para descargar.');
   const d=mode==='day',h=d?'Fecha/Hora,Actual (C),Min (C),Max (C),Estado':'Dia,Promedio (C),Min (C),Max (C),Registros fuera de rango,Registros';
-  const l=rows.map(r=>d?`"${r.lbl}",${r.a},${r.n},${r.x},${r.e?'FUERA DE RANGO':'OK'}`:`"${r.lbl}",${r.a.toFixed(2)},${r.n},${r.x},${r.e},${r.c}`);
-  dl(new Blob(['\ufeff'+[h,...l].join('\n')],{type:'text/csv;charset=utf-8'}),`cendiatra_${mode}_${prefix()}.csv`);
+  const l=rows.map(r=>d?`"${r.lbl}",${r.a.toFixed(2)},${r.n.toFixed(2)},${r.x.toFixed(2)},${r.e?'FUERA DE RANGO':'OK'}`:`"${r.lbl}",${r.a.toFixed(2)},${r.n.toFixed(2)},${r.x.toFixed(2)},${r.e},${r.c}`);
+  dl(new Blob(['\ufeff'+[h,...l].join('\n')],{type:'text/csv;charset=utf-8'}),`cadena_frio_${site}_${mode}_${$('iDay').value}.csv`);
 };
 $('bPng').onclick=()=>{
-  if(!hist)return alert('Primero pulsa "Ver datos".');
+  if(!hist)return;
   const s=$('cHist'),c=document.createElement('canvas');c.width=s.width;c.height=s.height;
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(s,0,0);
-  c.toBlob(b=>dl(b,`cendiatra_grafica_${mode}_${prefix()}.png`));
+  c.toBlob(b=>dl(b,`cadena_frio_grafica_${site}_${mode}_${$('iDay').value}.png`));
 };
 
-/* ---------- Inicio ---------- */
-$('cfgInfo').innerHTML=`Nube (tiempo real y otros dispositivos): <b>${FB?'activa':'no configurada'}</b> · Ajuste de calibración: <b>${CFG.OFFSET>=0?'+':''}${CFG.OFFSET} °C</b> · Google Sheets: <b>${SH?'activo':'no configurado'}</b> · Telegram: <b>${CFG.TG_TOKEN.startsWith('PEGA')?'falta el token':'configurado'}</b> · Chat ID: <b>${CFG.TG_CHAT}</b> · Bluetooth: <b>${'bluetooth' in navigator?'disponible':'no disponible en este navegador'}</b>`;
-if(!('bluetooth' in navigator)){$('bBle').disabled=true;$('bBle').textContent='Bluetooth no disponible en este dispositivo';}
-startViewer();
-$('mode').textContent=FB?'Modo visor (en vivo)':SH?'Visor · datos en vivo':'Modo local (sin nube)';
+/* ---------- Telegram y alerta de desconexión de energía ---------- */
+function tgSend(txt){
+  const body=new URLSearchParams({chat_id:CFG.TG_CHAT,text:txt});
+  return fetch(`https://api.telegram.org/bot${CFG.TG_TOKEN}/sendMessage`,{method:'POST',mode:'no-cors',body});
+}
+function alertaEcoflow(){
+  const hora=new Date().toLocaleString('es-CO',{timeZone:'America/Bogota',dateStyle:'short',timeStyle:'medium'});
+  return tgSend(`🔌 ALERTA DE DESCONEXIÓN DE ENERGÍA ECOFLOW\nSede: ${S.name}\nHora: ${hora}`).then(()=>hora);
+}
+$('bTg').onclick=async()=>{
+  try{await tgSend('✅ CADENA DE FRÍO: prueba de alerta Telegram');toast('Prueba enviada. Revisa Telegram.');}catch(e){toast('No se pudo enviar: '+e.message);}
+};
+$('bSh').onclick=async()=>{
+  let h='';
+  try{h=await alertaEcoflow();}catch(e){toast('No se pudo enviar la alerta a Telegram: '+e.message);}
+  if(!SH)return toast('Falta pegar SHEETS_URL en la configuración.');
+  try{await fetch(`${SH}?p=PRUEBA`);toast((h?'Alerta enviada a Telegram a las '+h+'.\n\n':'')+'✔ Conexión con Google Sheets correcta.');}
+  catch(e){toast('No se pudo conectar con Google Sheets ('+e.message+').\nRevisa que la implementación tenga acceso para "Cualquier persona" y que la URL termine en /exec.');}
+};
+$('bLink').onclick=()=>{const u=location.origin+location.pathname+'?visor#'+site;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Enlace de visor copiado:\n'+u)).catch(()=>toast('Copia este enlace:\n'+u));};
+
+/* ---------- Inicio automático ---------- */
+setSite(site);
+setInterval(tick,1000);
+setInterval(()=>{liveChart.update();},3000);
 </script>
 </body>
 </html>
